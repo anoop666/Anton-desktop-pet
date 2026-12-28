@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Lets Lint's windows listen for updates and call Lint's own commands.",
+  "windows": ["pet", "card"],
+  "permissions": ["core:default"]
+}

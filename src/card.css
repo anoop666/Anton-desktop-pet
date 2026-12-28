@@ -1,0 +1,59 @@
+:root {
+  --paper: #fbf7f0;
+  --ink: #2b2540;
+  --soft: #6e6388;
+  --line: #e4dccd;
+  --lilac: #8e83a3;
+  --lamp: #f6c744;
+  --rust: #e0603f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+main { padding: 18px 20px 24px; max-width: 520px; margin: 0 auto; }
+header { display: flex; gap: 14px; align-items: center; padding-bottom: 14px; border-bottom: 2px dashed var(--line); }
+.portrait { width: 92px; height: 92px; flex: none; }
+.who { flex: 1; min-width: 0; }
+#name {
+  font: 700 24px/1.1 Georgia, "Times New Roman", serif;
+  color: var(--ink);
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 2px 0;
+  border-bottom: 2px solid transparent;
+}
+#name:hover, #name:focus { border-bottom-color: var(--lilac); outline: none; }
+.title { color: var(--soft); font-weight: 600; margin: 2px 0 8px; }
+.xp { height: 9px; border-radius: 6px; background: var(--line); overflow: hidden; }
+#xpbar { height: 100%; width: 0; background: linear-gradient(90deg, var(--lamp), #f2a33a); border-radius: 6px; transition: width 0.4s; }
+.xptext { font-size: 12px; color: var(--soft); margin-top: 3px; }
+section { padding: 14px 0 4px; }
+h2 { font: 700 15px/1.2 Georgia, serif; margin: 0 0 6px; letter-spacing: 0.2px; }
+.hint { color: var(--soft); font-size: 12.5px; margin: 0 0 10px; }
+.trait { margin-bottom: 10px; }
+.trait .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); }
+.trait .ends b { color: var(--ink); font-weight: 600; }
+.track { position: relative; height: 8px; border-radius: 5px; background: var(--line); margin-top: 3px; }
+.dot { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--lilac); border: 2px solid var(--ink); transition: left 0.5s; }
+#learned { margin: 0; padding-left: 18px; }
+#learned li { margin: 2px 0; }
+#diary { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; border-left: 3px solid var(--line); }
+#diary li { padding: 6px 0 6px 12px; font-family: "Segoe Print", "Comic Sans MS", cursive; font-size: 13px; }
+#diary time { display: block; font: 11px "Segoe UI", sans-serif; color: var(--soft); }
+.row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.buttons { flex-wrap: wrap; }
+button {
+  font: 600 13px "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: #fffdf8;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(43, 37, 64, 0.25);
+}
+button:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgba(43, 37, 64, 0.25); }
+details { margin-top: 8px; }
+summary { cursor: pointer; font-weight: 600; }
+pre { background: #2b2540; color: #f5efe6; padding: 10px; border-radius: 8px; font-size: 11.5px; white-space: pre-wrap; word-break: break-all; }
+footer { margin-top: 18px; padding-top: 12px; border-top: 2px dashed var(--line); color: var(--soft); font-size: 12px; }

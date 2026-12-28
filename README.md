@@ -1,0 +1,117 @@
+<p align="center"><img src="docs/lint.svg" width="160" alt="Lint the Moth"></p>
+
+<h1 align="center">Lint the Moth</h1>
+
+<p align="center">A small, round, overdramatic moth that lives on your Windows taskbar.<br>
+Built with Tauri 2 and Rust. Free, open, and everything stays on your PC.</p>
+
+---
+
+Lint is convinced that its great-great-grand-larva was the first actual bug ever found in a computer, back in 1947. It therefore considers itself senior staff. It walks along your taskbar, chases your cursor like it's a tiny sun, naps when you step away, sweats when your CPU is busy, supervises your builds in a hard hat, does a spin when they pass and drops dead (belly up, legs in the air) when they fail.
+
+No two Lints are the same. Each one hatches with slightly random traits, and those traits slowly change with how you treat it and how you work.
+
+![Lint's poses](docs/poses.png)
+
+## What Lint does
+
+- **Walks the taskbar** and wanders, grooms its antennae, sits around, or chases your cursor. Lint is a moth, and the cursor is the brightest thing on the screen.
+- **Pick it up and throw it.** Lint bounces off the screen edges and lands on the taskbar. Brave Lints shout "again!". Scared ones get dizzy and write about it in their diary.
+- **Click to pet.** Hearts. A bond builds over time.
+- **Naps when you're away** and wakes up when you come back, pretending it was never asleep.
+- **Gets tired when your CPU is hot**: droopy antennae, sweat drops, panting.
+- **Supervises builds.** Lint notices when a compiler is running (rustc, MSBuild, cl, javac, gcc, clang and more) and puts on a hard hat.
+- **Celebrates passing builds and faints at failing ones**, if you tell it how the build went (see below).
+- **Hides during full-screen games, videos and presentations**, then comes back.
+- **Clicks pass straight through** everywhere except Lint itself, so it never gets in your way.
+- **Silent.** No sounds, ever. Speech bubbles are rare, and Quiet mode turns them off.
+
+## A personality that grows with you
+
+Lint has five traits, each on a scale:
+
+| Trait | From | To | What changes it |
+| --- | --- | --- | --- |
+| Curiosity | Homebody | Explorer | Time spent together |
+| Laziness | Go-getter | Couch potato | Long focus sessions make Lint keener; long breaks make it lazier |
+| Drama | Chill | Drama queen | Failing builds and scary throws raise it; pets and passing builds calm it |
+| Courage | Scaredy-moth | Daredevil | Being thrown, and passing builds |
+| Affection | Aloof | Clingy | Pets and time together; very hard throws hurt its feelings a little |
+
+Traits change what Lint does (how far it wanders, how soon it naps, how often it chases you, how big its reactions are) and what it says.
+
+Lint also learns your rhythm. Work late and Lint becomes a night owl too. Start early and it gets sleepy late at night.
+
+It grows up as well. Every minute you spend working together earns XP, and Lint levels up from **Dust Speck** to **The Original Bug**, getting a little bigger and unlocking a scarf, a headlamp, glasses and finally a crown.
+
+Double-click Lint (or left-click the tray icon) to open its card: traits, level, what it has learned about you, and **its diary**, written in Lint's own voice ("The human threw me across the screen. I have decided this is love.").
+
+## Tell Lint how your build went
+
+Lint listens on `127.0.0.1:47823`, which only programs on your own PC can reach. Add one of these to the end of your build command:
+
+```powershell
+# PowerShell
+npm run build; if ($?) { curl.exe -X POST http://127.0.0.1:47823/build/pass } else { curl.exe -X POST http://127.0.0.1:47823/build/fail }
+```
+
+```bash
+# Command Prompt, Git Bash, WSL
+cargo build && curl -X POST http://127.0.0.1:47823/build/pass || curl -X POST http://127.0.0.1:47823/build/fail
+```
+
+There's also `POST /build/start` to make Lint put its hard hat on, and the tray menu has "Pretend a build passed / failed" if you just want to see the show.
+
+## Install
+
+Download the latest `Lint the Moth_x.y.z_x64-setup.exe` from the [Releases page](../../releases) and run it. It installs for your user only, with no admin rights.
+
+Windows may show a blue "Windows protected your PC" screen, because the installer isn't code-signed. Click **More info**, then **Run anyway**.
+
+## Controls
+
+| Do this | Lint does |
+| --- | --- |
+| Click | Gets petted |
+| Drag and let go | Gets thrown |
+| Double-click | Opens its card |
+| Right-click | Tucks in for a nap, or wakes up |
+| Tray icon, right-click | Card, nap, Quiet mode, pretend builds, Quit |
+
+## Privacy
+
+Lint never connects to the internet. It knows how busy your CPU is, how long since you last touched the keyboard or mouse (not what you typed or clicked), whether a full-screen app is showing, and the names of running compiler processes. It saves its personality, level and diary to `%APPDATA%\io.github.anoop666.lintthemoth\lint.json`. Delete that file to hatch a brand-new Lint.
+
+## Build it yourself
+
+You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 20 or newer, and the [Tauri prerequisites for Windows](https://tauri.app/start/prerequisites/) (Microsoft C++ Build Tools and WebView2, which Windows 10 and 11 already have).
+
+```powershell
+npm install
+npm run dev      # run Lint
+npm run build    # make the installer in src-tauri/target/release/bundle/nsis
+```
+
+### How it's put together
+
+- `src-tauri/src/brain.rs` decides what Lint does each moment, moves its window and handles throwing physics.
+- `src-tauri/src/personality.rs` holds the traits, levels, habits and diary, and how each one changes.
+- `src-tauri/src/quips.rs` is everything Lint says.
+- `src-tauri/src/sensors.rs` reads CPU use, idle time, full-screen state and running compilers.
+- `src-tauri/src/hook.rs` is the local build hook.
+- `src/` draws Lint: one SVG, with every pose done in CSS.
+
+### Releasing a new version
+
+Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a tag:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+GitHub Actions builds the Windows installer and attaches it to a draft release. Check it, then press **Publish release**.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

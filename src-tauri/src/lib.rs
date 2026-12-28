@@ -1,0 +1,302 @@
+//! Lint the Moth: a small, overdramatic desktop pet for developers.
+
+mod brain;
+mod hook;
+mod personality;
+mod quips;
+mod sensors;
+
+use personality::{xp_for_level, Profile};
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::{mpsc, Arc, Mutex};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry};
+
+pub enum Event {
+    PointerDown,
+    PointerUp,
+    ToggleSleep,
+    BuildStart,
+    BuildPass,
+    BuildFail,
+    Ready,
+    ProfileChanged,
+}
+
+struct AppState {
+    tx: Mutex<mpsc::Sender<Event>>,
+    profile: Arc<Mutex<Profile>>,
+    save_path: PathBuf,
+    quiet_item: Mutex<Option<CheckMenuItem<Wry>>>,
+}
+
+impl AppState {
+    fn send(&self, e: Event) {
+        if let Ok(tx) = self.tx.lock() {
+            let _ = tx.send(e);
+        }
+    }
+    fn profile(&self) -> std::sync::MutexGuard<'_, Profile> {
+        self.profile.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+#[derive(Serialize)]
+struct ProfileCard {
+    profile: Profile,
+    level: u32,
+    title: &'static str,
+    xp_into_level: u32,
+    xp_for_next: u32,
+    accessories: Vec<&'static str>,
+    hook_port: u16,
+}
+
+#[tauri::command]
+fn pointer_down(state: State<AppState>) {
+    state.send(Event::PointerDown);
+}
+
+#[tauri::command]
+fn pointer_up(state: State<AppState>) {
+    state.send(Event::PointerUp);
+}
+
+#[tauri::command]
+fn toggle_sleep(state: State<AppState>) {
+    state.send(Event::ToggleSleep);
+}
+
+#[tauri::command]
+fn ready(state: State<AppState>) {
+    state.send(Event::Ready);
+}
+
+#[tauri::command]
+fn pretend_build(state: State<AppState>, passed: bool) {
+    state.send(if passed {
+        Event::BuildPass
+    } else {
+        Event::BuildFail
+    });
+}
+
+#[tauri::command]
+fn get_profile(state: State<AppState>) -> ProfileCard {
+    let p = state.profile().clone();
+    let level = p.level();
+    let floor = xp_for_level(level);
+    ProfileCard {
+        level,
+        title: p.title(),
+        xp_into_level: p.xp - floor,
+        xp_for_next: xp_for_level(level + 1) - floor,
+        accessories: p.accessories(),
+        hook_port: hook::PORT,
+        profile: p,
+    }
+}
+
+#[tauri::command]
+fn rename(state: State<AppState>, name: String) -> String {
+    let clean: String = name
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(24)
+        .collect();
+    let name = if clean.is_empty() {
+        "Lint".to_string()
+    } else {
+        clean
+    };
+    {
+        let mut p = state.profile();
+        if p.name != name {
+            let old = std::mem::replace(&mut p.name, name.clone());
+            p.write_diary(format!(
+                "The human now calls me {name}. I used to be {old}. I like it."
+            ));
+        }
+        p.save(&state.save_path);
+    }
+    state.send(Event::ProfileChanged);
+    name
+}
+
+#[tauri::command]
+fn set_quiet(state: State<AppState>, quiet: bool) {
+    {
+        let mut p = state.profile();
+        p.quiet = quiet;
+        p.save(&state.save_path);
+    }
+    if let Ok(item) = state.quiet_item.lock() {
+        if let Some(item) = item.as_ref() {
+            let _ = item.set_checked(quiet);
+        }
+    }
+    state.send(Event::ProfileChanged);
+}
+
+#[tauri::command]
+async fn open_card(app: AppHandle) {
+    show_card(&app);
+}
+
+fn show_card(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("card") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let name = app.state::<AppState>().profile().name.clone();
+    let _ = WebviewWindowBuilder::new(app, "card", WebviewUrl::App("card.html".into()))
+        .title(format!("{name}'s card"))
+        .inner_size(400.0, 640.0)
+        .min_inner_size(360.0, 480.0)
+        .resizable(true)
+        .center()
+        .build();
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let quiet = app.state::<AppState>().profile().quiet;
+    let card = MenuItem::with_id(app, "card", "Open the pet card", true, None::<&str>)?;
+    let sleep = MenuItem::with_id(app, "sleep", "Tuck in / wake up", true, None::<&str>)?;
+    let quiet_item = CheckMenuItem::with_id(
+        app,
+        "quiet",
+        "Quiet mode (no speech bubbles)",
+        true,
+        quiet,
+        None::<&str>,
+    )?;
+    let pass = MenuItem::with_id(app, "pass", "Pretend a build passed", true, None::<&str>)?;
+    let fail = MenuItem::with_id(app, "fail", "Pretend a build failed", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &card,
+            &sleep,
+            &quiet_item,
+            &PredefinedMenuItem::separator(app)?,
+            &pass,
+            &fail,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+    if let Ok(mut slot) = app.state::<AppState>().quiet_item.lock() {
+        *slot = Some(quiet_item.clone());
+    }
+
+    let mut tray = TrayIconBuilder::with_id("lint")
+        .tooltip("Lint the Moth")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| {
+            let state = app.state::<AppState>();
+            match event.id().as_ref() {
+                "card" => show_card(app),
+                "sleep" => state.send(Event::ToggleSleep),
+                "quiet" => {
+                    let quiet = !state.profile().quiet;
+                    {
+                        let mut p = state.profile();
+                        p.quiet = quiet;
+                        p.save(&state.save_path);
+                    }
+                    if let Ok(item) = state.quiet_item.lock() {
+                        if let Some(item) = item.as_ref() {
+                            let _ = item.set_checked(quiet);
+                        }
+                    }
+                    state.send(Event::ProfileChanged);
+                }
+                "pass" => state.send(Event::BuildPass),
+                "fail" => state.send(Event::BuildFail),
+                "quit" => app.exit(0),
+                _ => {}
+            }
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_card(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Launching Lint again opens the card instead of hatching a second moth.
+            show_card(app);
+        }))
+        .invoke_handler(tauri::generate_handler![
+            pointer_down,
+            pointer_up,
+            toggle_sleep,
+            ready,
+            pretend_build,
+            get_profile,
+            rename,
+            set_quiet,
+            open_card
+        ])
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            let save_path = dir.join("lint.json");
+            let profile = Arc::new(Mutex::new(Profile::load(&save_path)));
+            let (tx, rx) = mpsc::channel();
+
+            hook::start(tx.clone());
+            let sensors = sensors::start();
+
+            app.manage(AppState {
+                tx: Mutex::new(tx),
+                profile: profile.clone(),
+                save_path: save_path.clone(),
+                quiet_item: Mutex::new(None),
+            });
+            build_tray(app.handle())?;
+
+            let win = app
+                .get_webview_window("pet")
+                .expect("pet window is defined in tauri.conf.json");
+            let brain =
+                brain::Brain::new(app.handle().clone(), win, profile, sensors, rx, save_path);
+            std::thread::spawn(move || brain.run());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while starting Lint");
+
+    app.run(|app, event| match event {
+        // Closing the card window must not quit Lint.
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => api.prevent_exit(),
+        RunEvent::Exit => {
+            let state = app.state::<AppState>();
+            let p = state.profile().clone();
+            p.save(&state.save_path);
+        }
+        _ => {}
+    });
+}

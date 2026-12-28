@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Lint's card</title>
+<link rel="stylesheet" href="card.css" />
+</head>
+<body>
+<main>
+  <header>
+    <img class="portrait" src="lint-happy.svg" alt="" />
+    <div class="who">
+      <input id="name" maxlength="24" spellcheck="false" aria-label="Pet name" />
+      <div class="title"><span id="title"></span> &middot; level <span id="level"></span></div>
+      <div class="xp"><div id="xpbar"></div></div>
+      <div class="xptext" id="xptext"></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Personality</h2>
+    <p class="hint">Started a little random. It changes with how you treat <span class="pn">Lint</span> and how you work.</p>
+    <div id="traits"></div>
+  </section>
+
+  <section>
+    <h2>What <span class="pn">Lint</span> has learned about you</h2>
+    <ul id="learned"></ul>
+  </section>
+
+  <section>
+    <h2>Diary</h2>
+    <ol id="diary"></ol>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <label class="row"><input type="checkbox" id="quiet" /> Quiet mode (no speech bubbles)</label>
+    <div class="row buttons">
+      <button id="pass">Pretend a build passed</button>
+      <button id="fail">Pretend a build failed</button>
+    </div>
+    <details>
+      <summary>Hook up your real builds</summary>
+      <p>Lint already notices when a compiler is running. To tell it how a build went, add one of these to the end of your build command:</p>
+      <pre id="hook"></pre>
+    </details>
+  </section>
+
+  <footer>Everything stays on this PC. <span class="pn">Lint</span> knows when you're active, never what you type. Drag to throw, click to pet, double-click for this card, right-click to tuck in.</footer>
+</main>
+<script src="card.js"></script>
+</body>
+</html>
