@@ -21,6 +21,9 @@ pub enum Event {
     BuildStart,
     BuildPass,
     BuildFail,
+    ShowStats,
+    HideFor(u64),
+    ShowNow,
     Ready,
     ProfileChanged,
 }
@@ -30,6 +33,7 @@ struct AppState {
     profile: Arc<Mutex<Profile>>,
     save_path: PathBuf,
     quiet_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    sensors: Arc<Mutex<sensors::Snapshot>>,
 }
 
 impl AppState {
@@ -52,6 +56,9 @@ struct ProfileCard {
     xp_for_next: u32,
     accessories: Vec<&'static str>,
     hook_port: u16,
+    knows_your_hours: bool,
+    busiest_hour: Option<u32>,
+    shy: bool,
 }
 
 #[tauri::command]
@@ -95,6 +102,9 @@ fn get_profile(state: State<AppState>) -> ProfileCard {
         xp_for_next: xp_for_level(level + 1) - floor,
         accessories: p.accessories(),
         hook_port: hook::PORT,
+        knows_your_hours: p.knows_your_hours(),
+        busiest_hour: p.busiest_hour(),
+        shy: p.is_shy(),
         profile: p,
     }
 }
@@ -124,6 +134,38 @@ fn rename(state: State<AppState>, name: String) -> String {
     }
     state.send(Event::ProfileChanged);
     name
+}
+
+#[derive(Serialize)]
+struct StatsCard {
+    snapshot: sensors::Snapshot,
+    report: String,
+    verdict: &'static str,
+}
+
+#[tauri::command]
+fn get_stats(state: State<AppState>) -> StatsCard {
+    let snapshot = state.sensors.lock().map(|s| s.clone()).unwrap_or_default();
+    StatsCard {
+        report: sensors::report(&snapshot),
+        verdict: sensors::verdict(&snapshot),
+        snapshot,
+    }
+}
+
+#[tauri::command]
+fn set_break_minutes(state: State<AppState>, minutes: u32) {
+    let minutes = if minutes == 0 {
+        0
+    } else {
+        minutes.clamp(15, 180)
+    };
+    {
+        let mut p = state.profile();
+        p.break_minutes = minutes;
+        p.save(&state.save_path);
+    }
+    state.send(Event::ProfileChanged);
 }
 
 #[tauri::command]
@@ -166,6 +208,15 @@ fn show_card(app: &AppHandle) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let quiet = app.state::<AppState>().profile().quiet;
     let card = MenuItem::with_id(app, "card", "Open the pet card", true, None::<&str>)?;
+    let stats = MenuItem::with_id(
+        app,
+        "stats",
+        "PC check-up (CPU, RAM, disk, network)",
+        true,
+        None::<&str>,
+    )?;
+    let hide = MenuItem::with_id(app, "hide", "Hide for 30 minutes", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Come back now", true, None::<&str>)?;
     let sleep = MenuItem::with_id(app, "sleep", "Tuck in / wake up", true, None::<&str>)?;
     let quiet_item = CheckMenuItem::with_id(
         app,
@@ -182,7 +233,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &card,
+            &stats,
+            &PredefinedMenuItem::separator(app)?,
             &sleep,
+            &hide,
+            &show,
             &quiet_item,
             &PredefinedMenuItem::separator(app)?,
             &pass,
@@ -203,6 +258,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             let state = app.state::<AppState>();
             match event.id().as_ref() {
                 "card" => show_card(app),
+                "stats" => state.send(Event::ShowStats),
+                "hide" => state.send(Event::HideFor(30 * 60)),
+                "show" => state.send(Event::ShowNow),
                 "sleep" => state.send(Event::ToggleSleep),
                 "quiet" => {
                     let quiet = !state.profile().quiet;
@@ -255,6 +313,8 @@ pub fn run() {
             ready,
             pretend_build,
             get_profile,
+            get_stats,
+            set_break_minutes,
             rename,
             set_quiet,
             open_card
@@ -273,6 +333,7 @@ pub fn run() {
                 profile: profile.clone(),
                 save_path: save_path.clone(),
                 quiet_item: Mutex::new(None),
+                sensors: sensors.clone(),
             });
             build_tray(app.handle())?;
 

@@ -1,10 +1,10 @@
 //! Lint's brain: decides what to do, moves the window around and talks to
-//! the web view that draws Lint. Runs on its own thread at 20 to 60 ticks a
+//! the web view that draws Lint. Runs on its own thread at 8 to 60 ticks a
 //! second, and sleeps longer when nothing is moving.
 
 use crate::personality::{now_secs, Dice, Profile};
 use crate::quips::{self, Say};
-use crate::sensors::{platform, Snapshot};
+use crate::sensors::{self, covered, platform, Ledge, Snapshot};
 use crate::Event;
 use chrono::{Local, Timelike};
 use serde::Serialize;
@@ -20,8 +20,12 @@ pub enum Mode {
     Idle,
     Groom,
     Chase,
+    Shy,
+    Climb,
     Sleep,
     Tired,
+    Hungry,
+    Sign,
     Held,
     Falling,
     Dizzy,
@@ -40,8 +44,12 @@ impl Mode {
             Mode::Idle => "idle",
             Mode::Groom => "groom",
             Mode::Chase => "chase",
+            Mode::Shy => "shy",
+            Mode::Climb => "climb",
             Mode::Sleep => "sleep",
             Mode::Tired => "tired",
+            Mode::Hungry => "hungry",
+            Mode::Sign => "sign",
             Mode::Held => "held",
             Mode::Falling => "falling",
             Mode::Dizzy => "dizzy",
@@ -54,14 +62,21 @@ impl Mode {
         }
     }
     fn moving(self) -> bool {
-        matches!(self, Mode::Walk | Mode::Chase | Mode::Held | Mode::Falling)
+        matches!(
+            self,
+            Mode::Walk | Mode::Chase | Mode::Shy | Mode::Climb | Mode::Held | Mode::Falling
+        )
     }
-    /// Modes that a sensor (CPU, idle, builds) is allowed to interrupt.
+    /// Modes that a sensor (CPU, idle, builds, battery, breaks) may interrupt.
     fn casual(self) -> bool {
         matches!(
             self,
-            Mode::Walk | Mode::Idle | Mode::Groom | Mode::Chase | Mode::Happy
+            Mode::Walk | Mode::Idle | Mode::Groom | Mode::Chase | Mode::Shy | Mode::Happy
         )
+    }
+    /// Modes where Lint is in the air rather than standing on something.
+    fn airborne(self) -> bool {
+        matches!(self, Mode::Held | Mode::Falling | Mode::Climb)
     }
 }
 
@@ -75,18 +90,36 @@ enum SleepKind {
     TuckedIn,
 }
 
+/// What Lint is standing on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Surface {
+    Taskbar,
+    Window(Ledge),
+}
+
+#[derive(Clone, Copy)]
+struct ClimbPlan {
+    ledge: Ledge,
+    /// True if Lint climbs the window's left side, false for the right.
+    left_side: bool,
+    going_up: bool,
+}
+
 /// What the web view needs to draw Lint. Sent only when something changes.
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct View {
     pub mode: &'static str,
     pub facing: i8,
     pub bubble: Option<String>,
+    pub bubble_kind: &'static str,
     pub level: u32,
     pub scale: f32,
     pub accessories: Vec<&'static str>,
     pub hearts: u32,
     pub confetti: u32,
     pub name: String,
+    /// Which side the wall is on while climbing: -1 left, 1 right, 0 none.
+    pub wall: i8,
 }
 
 #[derive(Clone, Copy)]
@@ -105,6 +138,12 @@ struct Grab {
     moved: bool,
 }
 
+struct Bubble {
+    text: String,
+    until: Instant,
+    kind: &'static str,
+}
+
 pub struct Brain {
     app: AppHandle,
     win: WebviewWindow,
@@ -117,6 +156,7 @@ pub struct Brain {
     mode: Mode,
     mode_until: Instant,
     sleep_kind: SleepKind,
+    hide_until: Option<Instant>,
 
     x: f64,
     y: f64,
@@ -131,12 +171,21 @@ pub struct Brain {
     last_area_check: Instant,
     placed: (i32, i32),
 
+    surface: Surface,
+    climb: Option<ClimbPlan>,
+    perch_until: Instant,
+    ledges: Vec<Ledge>,
+    ledges_at: Instant,
+    ledge_check: Instant,
+
     cursor: Option<(f64, f64)>,
     grab: Option<Grab>,
     throw_peak: f64,
     ignoring_cursor: bool,
+    hover: Option<(Instant, f64, f64, bool)>,
+    stats_refresh: Instant,
 
-    bubble: Option<(String, Instant)>,
+    bubble: Option<Bubble>,
     last_chat: Instant,
     chat_gap: f64,
     hello_at: Option<Instant>,
@@ -149,13 +198,21 @@ pub struct Brain {
     last_minute: Instant,
     streak: u32,
     on_break: bool,
+    work_mins: u32,
+    last_reminder: u32,
+    reminded: bool,
+    thank_on_return: bool,
     pets_this_hour: (Instant, u32),
     building: bool,
     last_tired: Instant,
+    hungry: bool,
+    last_hungry: Instant,
+    last_ram_note: Instant,
     last_save: Instant,
 }
 
 const WALK_SPEED: f64 = 38.0; // logical px per second
+const CLIMB_SPEED: f64 = 55.0;
 const GRAVITY: f64 = 2400.0;
 
 impl Brain {
@@ -168,7 +225,7 @@ impl Brain {
         save_path: PathBuf,
     ) -> Self {
         let now = Instant::now();
-        let long_ago = now.checked_sub(Duration::from_secs(600)).unwrap_or(now);
+        let long_ago = now.checked_sub(Duration::from_secs(3600)).unwrap_or(now);
         Brain {
             app,
             win,
@@ -180,14 +237,15 @@ impl Brain {
             mode: Mode::Idle,
             mode_until: now + Duration::from_secs(2),
             sleep_kind: SleepKind::Idle,
+            hide_until: None,
             x: 0.0,
             y: 0.0,
             vx: 0.0,
             vy: 0.0,
             facing: 1,
             target_x: 0.0,
-            ww: 240.0,
-            wh: 210.0,
+            ww: 250.0,
+            wh: 260.0,
             dpi: 1.0,
             area: Area {
                 x: 0.0,
@@ -197,10 +255,18 @@ impl Brain {
             },
             last_area_check: now,
             placed: (i32::MIN, i32::MIN),
+            surface: Surface::Taskbar,
+            climb: None,
+            perch_until: now,
+            ledges: Vec::new(),
+            ledges_at: long_ago,
+            ledge_check: now,
             cursor: None,
             grab: None,
             throw_peak: 0.0,
             ignoring_cursor: false,
+            hover: None,
+            stats_refresh: now,
             bubble: None,
             last_chat: now,
             chat_gap: 40.0,
@@ -212,9 +278,16 @@ impl Brain {
             last_minute: now,
             streak: 0,
             on_break: false,
+            work_mins: 0,
+            last_reminder: 0,
+            reminded: false,
+            thank_on_return: false,
             pets_this_hour: (now, 0),
             building: false,
             last_tired: long_ago,
+            hungry: false,
+            last_hungry: long_ago,
+            last_ram_note: long_ago,
             last_save: now,
         }
     }
@@ -228,23 +301,51 @@ impl Brain {
         self.with_profile(|p| p.clone())
     }
 
+    fn snapshot(&self) -> Snapshot {
+        self.sensors.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
     // ---- Geometry -----------------------------------------------------------------
 
     fn k(&self) -> f64 {
         self.with_profile(|p| p.stage_scale()) as f64
     }
 
-    fn ground(&self) -> f64 {
+    fn taskbar_ground(&self) -> f64 {
         self.area.y + self.area.h - self.wh
+    }
+
+    fn ground(&self) -> f64 {
+        match self.surface {
+            Surface::Taskbar => self.taskbar_ground(),
+            Surface::Window(l) => l.top - self.wh,
+        }
     }
 
     fn center(&self) -> f64 {
         self.x + self.ww / 2.0
     }
 
-    fn center_bounds(&self) -> (f64, f64) {
+    fn area_bounds(&self) -> (f64, f64) {
         let pad = 40.0 * self.dpi;
         (self.area.x + pad, self.area.x + self.area.w - pad)
+    }
+
+    fn center_bounds(&self) -> (f64, f64) {
+        let (lo, hi) = self.area_bounds();
+        match self.surface {
+            Surface::Taskbar => (lo, hi),
+            Surface::Window(l) => {
+                let pad = 30.0 * self.dpi * self.k();
+                let a = (l.left + pad).max(lo);
+                let b = (l.right - pad).min(hi);
+                if a < b {
+                    (a, b)
+                } else {
+                    (lo, hi)
+                }
+            }
+        }
     }
 
     /// Where Lint's body is inside the window, matching how index.html draws it.
@@ -289,14 +390,30 @@ impl Brain {
         }
     }
 
+    fn fresh_ledges(&mut self, max_age: Duration) -> Vec<Ledge> {
+        if self.ledges_at.elapsed() > max_age {
+            self.ledges = platform::windows();
+            self.ledges_at = Instant::now();
+        }
+        self.ledges.clone()
+    }
+
     // ---- Talking ------------------------------------------------------------------
+
+    fn bubble_for(&mut self, text: String, kind: &'static str, secs: f64) {
+        self.bubble = Some(Bubble {
+            text,
+            until: Instant::now() + Duration::from_secs_f64(secs),
+            kind,
+        });
+    }
 
     fn say_text(&mut self, text: String) {
         if self.with_profile(|p| p.quiet) {
             return;
         }
         let secs = 3.5 + text.len() as f64 / 18.0;
-        self.bubble = Some((text, Instant::now() + Duration::from_secs_f64(secs)));
+        self.bubble_for(text, "say", secs);
         self.last_chat = Instant::now();
         let drama = self.with_profile(|p| p.traits.drama) as f64;
         self.chat_gap = self.dice.range(45.0, 140.0) * (1.25 - drama / 200.0);
@@ -315,6 +432,14 @@ impl Brain {
         }
     }
 
+    /// The PC check-up. You asked for it, so it shows even in Quiet mode.
+    fn show_stats(&mut self, secs: f64) {
+        let snap = self.snapshot();
+        let text = format!("{}\n{}", sensors::verdict(&snap), sensors::report(&snap));
+        self.bubble_for(text, "stats", secs);
+        self.stats_refresh = Instant::now();
+    }
+
     fn diary(&mut self, event: &str) {
         let p = self.profile_copy();
         let text = quips::diary_for(event, &p, &mut self.dice);
@@ -329,7 +454,7 @@ impl Brain {
                 p.write_diary(format!("Grew up a little today. I am now level {level}, \"{title}\". Fluffier than ever."))
             });
             self.confetti += 1;
-            if !matches!(self.mode, Mode::Held | Mode::Falling | Mode::Hidden) {
+            if !self.mode.airborne() && self.mode != Mode::Hidden {
                 self.set_mode(Mode::Celebrate, 3.0);
             }
             self.save();
@@ -351,8 +476,63 @@ impl Brain {
     fn walk_speed(&self) -> f64 {
         let p = self.profile_copy();
         let t = &p.traits;
-        let s = WALK_SPEED * (1.0 + (t.curiosity as f64 - t.laziness as f64) / 250.0);
-        s * self.dpi
+        WALK_SPEED * (1.0 + (t.curiosity as f64 - t.laziness as f64) / 250.0) * self.dpi
+    }
+
+    fn fall(&mut self, vx: f64, vy: f64) {
+        self.surface = Surface::Taskbar;
+        self.climb = None;
+        self.vx = vx;
+        self.vy = vy;
+        self.throw_peak = 0.0;
+        self.mode = Mode::Falling;
+    }
+
+    /// Find a window to climb: wide enough, a good height, with a free top edge.
+    fn pick_ledge(&mut self) -> Option<ClimbPlan> {
+        let k = self.k();
+        let (lo, hi) = self.area_bounds();
+        let windows = self.fresh_ledges(Duration::from_millis(500));
+        let reach = 30.0 * self.dpi * k;
+        let mut best: Option<(f64, ClimbPlan)> = None;
+        for l in &windows {
+            let tall_enough = l.top < self.area.y + self.area.h - 160.0 * self.dpi;
+            let room_above = l.top > self.area.y + 90.0 * self.dpi;
+            let wide = l.right - l.left > 260.0 * self.dpi;
+            if !(tall_enough && room_above && wide) {
+                continue;
+            }
+            for left_side in [true, false] {
+                let side_x = if left_side {
+                    l.left - reach
+                } else {
+                    l.right + reach
+                };
+                if side_x < lo || side_x > hi {
+                    continue;
+                }
+                let perch_x = if left_side {
+                    l.left + 50.0 * self.dpi
+                } else {
+                    l.right - 50.0 * self.dpi
+                };
+                if covered(&windows, l.id, perch_x, l.top + 3.0) {
+                    continue;
+                }
+                let dist = (side_x - self.center()).abs();
+                if best.as_ref().map_or(true, |b| dist < b.0) {
+                    best = Some((
+                        dist,
+                        ClimbPlan {
+                            ledge: *l,
+                            left_side,
+                            going_up: false,
+                        },
+                    ));
+                }
+            }
+        }
+        best.map(|b| b.1)
     }
 
     fn decide(&mut self, snap: &Snapshot) {
@@ -360,7 +540,14 @@ impl Brain {
         let t = p.traits.clone();
         let hour = Local::now().hour();
         let late = hour >= 23 || hour < 5;
+        let on_window = matches!(self.surface, Surface::Window(_));
 
+        if on_window && Instant::now() >= self.perch_until {
+            let dir = if self.dice.chance(0.5) { 1.0 } else { -1.0 };
+            self.fall(dir * 160.0 * self.dpi, -520.0 * self.dpi);
+            self.say(Say::JumpDown);
+            return;
+        }
         if self.building {
             self.set_mode(Mode::Supervise, 4.0);
             return;
@@ -378,16 +565,46 @@ impl Brain {
             self.maybe_say(Say::Bedtime, 0.7);
             return;
         }
+        if snap.ram_percent() > 92.0 && self.last_ram_note.elapsed() > Duration::from_secs(900) {
+            self.last_ram_note = Instant::now();
+            self.set_mode(Mode::Tired, 6.0);
+            self.say(Say::RamFull);
+            return;
+        }
 
-        // Moth to a flame: the cursor is the brightest thing around.
-        if let Some((cx, cy)) = self.cursor {
-            let near_x = (cx - self.center()).abs() < 480.0 * self.dpi;
+        // Moth to a flame: the cursor is the brightest thing around. A shy Lint scoots away instead.
+        if let (Some((cx, cy)), false) = (self.cursor, on_window) {
+            let dx = cx - self.center();
             let near_y = cy > self.area.y + self.area.h - 420.0 * self.dpi;
-            let urge = 0.08 + t.curiosity as f64 / 300.0 + t.affection as f64 / 350.0;
-            if near_x && near_y && self.dice.chance(urge) {
+            if p.is_shy() && near_y && dx.abs() < 260.0 * self.dpi && self.dice.chance(0.5) {
+                let (lo, hi) = self.center_bounds();
+                self.target_x = (self.center() - dx.signum() * 220.0 * self.dpi).clamp(lo, hi);
+                self.set_mode(Mode::Shy, 3.0);
+                self.maybe_say(Say::Shy, 0.6);
+                return;
+            }
+            let mut urge = 0.08 + t.curiosity as f64 / 300.0 + t.affection as f64 / 350.0;
+            if p.is_shy() {
+                urge *= 0.3;
+            }
+            if near_y && dx.abs() < 480.0 * self.dpi && self.dice.chance(urge) {
                 let secs = self.dice.range(2.5, 6.0);
                 self.set_mode(Mode::Chase, secs);
                 self.maybe_say(Say::Chase, 0.6);
+                return;
+            }
+        }
+
+        // Curious, brave moths climb windows.
+        if !on_window
+            && self
+                .dice
+                .chance(0.05 + t.curiosity as f64 / 800.0 + t.courage as f64 / 1000.0)
+        {
+            if let Some(plan) = self.pick_ledge() {
+                self.climb = Some(plan);
+                self.set_mode(Mode::Climb, 40.0);
+                self.maybe_say(Say::Climb, 0.7);
                 return;
             }
         }
@@ -399,23 +616,24 @@ impl Brain {
         if roll < walk {
             let (lo, hi) = self.center_bounds();
             let mut target = self.dice.range(lo, hi);
-            if (target - self.center()).abs() < 100.0 * self.dpi {
+            let min_step = (100.0 * self.dpi).min((hi - lo) / 3.0);
+            if (target - self.center()).abs() < min_step {
                 target = if target > self.center() {
-                    (target + 200.0 * self.dpi).min(hi)
+                    (target + 2.0 * min_step).min(hi)
                 } else {
-                    (target - 200.0 * self.dpi).max(lo)
+                    (target - 2.0 * min_step).max(lo)
                 };
             }
             self.target_x = target;
             self.set_mode(Mode::Walk, 14.0);
-            self.maybe_say(Say::Walk, 0.35);
+            self.maybe_say(if on_window { Say::Perch } else { Say::Walk }, 0.35);
         } else if roll < walk + idle {
             let secs = self.dice.range(3.0, 7.0) + t.laziness as f64 / 15.0;
             self.set_mode(Mode::Idle, secs);
             if late && p.is_night_owl() {
                 self.maybe_say(Say::NightOwl, 0.5);
             } else {
-                self.maybe_say(Say::Idle, 0.35);
+                self.maybe_say(if on_window { Say::Perch } else { Say::Idle }, 0.35);
             }
         } else {
             let secs = self.dice.range(2.5, 4.5);
@@ -426,8 +644,13 @@ impl Brain {
 
     fn think(&mut self, snap: &Snapshot) {
         let now = Instant::now();
-        if matches!(self.mode, Mode::Held | Mode::Falling | Mode::Hidden) {
+        if self.mode.airborne() || self.mode == Mode::Hidden {
             return;
+        }
+
+        if self.thank_on_return && snap.idle_secs < 3 && self.mode != Mode::Sleep {
+            self.thank_on_return = false;
+            self.say(Say::BreakThanks);
         }
 
         // Builds starting and stopping.
@@ -441,6 +664,31 @@ impl Brain {
             self.building = false;
         }
 
+        // Battery: hungry when low, fed when plugged in.
+        match snap.battery {
+            Some((pct, false)) if pct <= 15 => {
+                if self.mode.casual() && self.last_hungry.elapsed() > Duration::from_secs(600) {
+                    self.last_hungry = now;
+                    self.hungry = true;
+                    self.set_mode(Mode::Hungry, 10.0);
+                    self.say(Say::Hungry);
+                    return;
+                }
+            }
+            Some((_, true)) if self.hungry => {
+                self.hungry = false;
+                if self.with_profile(|p| p.milestone("fed")) {
+                    self.diary("hungry");
+                }
+                if self.mode != Mode::Sleep {
+                    self.hearts += 1;
+                    self.set_mode(Mode::Happy, 2.5);
+                    self.say(Say::Fed);
+                }
+            }
+            _ => {}
+        }
+
         let p = self.profile_copy();
         // Lazier moths doze off sooner: 3 to 8 minutes after you stop.
         let sleep_after = 180.0 + (100.0 - p.traits.laziness as f64) * 3.0;
@@ -452,17 +700,22 @@ impl Brain {
                 match self.sleep_kind {
                     SleepKind::Idle if awake_again => {
                         self.set_mode(Mode::Wake, 2.2);
-                        self.say(Say::Wake);
+                        if self.thank_on_return {
+                            self.thank_on_return = false;
+                            self.say(Say::BreakThanks);
+                        } else {
+                            self.say(Say::Wake);
+                        }
                     }
-                    SleepKind::Nap if done => {
-                        self.set_mode(Mode::Wake, 2.2);
-                    }
+                    SleepKind::Nap if done => self.set_mode(Mode::Wake, 2.2),
                     SleepKind::TuckedIn => self.mode_until = now + Duration::from_secs(3600),
                     _ => self.mode_until = self.mode_until.max(now + Duration::from_secs(1)),
                 }
                 return;
             }
-            m if (m.casual() || m == Mode::Tired) && snap.idle_secs as f64 > sleep_after => {
+            m if (m.casual() || m == Mode::Tired || m == Mode::Sign)
+                && snap.idle_secs as f64 > sleep_after =>
+            {
                 self.sleep(SleepKind::Idle, 3600.0);
                 self.maybe_say(Say::Sleep, 0.5);
                 return;
@@ -490,20 +743,137 @@ impl Brain {
 
     // ---- Movement --------------------------------------------------------------------
 
-    fn physics(&mut self, dt: f64) {
-        let ground = self.ground();
-        let (lo, hi) = self.center_bounds();
+    /// Keep up with the window Lint is sitting on, and fall if it goes away.
+    fn track_perch(&mut self, dt: f64) {
+        let Surface::Window(old) = self.surface else {
+            return;
+        };
+        if self.ledge_check.elapsed() < Duration::from_millis(120) {
+            return;
+        }
+        let since = self.ledge_check.elapsed().as_secs_f64().max(dt);
+        self.ledge_check = Instant::now();
+        match platform::ledge(old.id) {
+            None => {
+                self.fall(0.0, 0.0);
+                self.say(Say::FellOff);
+                if self.with_profile(|p| p.milestone("fell_off")) {
+                    self.diary("fell_off");
+                }
+            }
+            Some(new) => {
+                let dx = new.left - old.left;
+                let dy = new.top - old.top;
+                if dx.abs() + dy.abs() > 70.0 * self.dpi {
+                    // Someone dragged the window fast. Lint is flung off.
+                    self.fall(dx / since * 0.6, (dy / since * 0.6).min(0.0));
+                    self.say(Say::Quake);
+                    return;
+                }
+                self.x += dx;
+                self.y += dy;
+                self.surface = Surface::Window(new);
+                let windows = self.fresh_ledges(Duration::from_secs(1));
+                if covered(&windows, new.id, self.center(), new.top + 3.0) && !self.mode.airborne()
+                {
+                    self.fall(self.facing as f64 * 120.0 * self.dpi, -380.0 * self.dpi);
+                    self.say(Say::JumpDown);
+                }
+            }
+        }
+    }
 
+    fn climb_step(&mut self, dt: f64) {
+        let Some(mut plan) = self.climb else {
+            self.set_mode(Mode::Idle, 1.0);
+            return;
+        };
+        if self.ledge_check.elapsed() > Duration::from_millis(150) {
+            self.ledge_check = Instant::now();
+            match platform::ledge(plan.ledge.id) {
+                Some(l) => plan.ledge = l,
+                None => {
+                    if plan.going_up {
+                        self.fall(0.0, 0.0);
+                        self.say(Say::FellOff);
+                    } else {
+                        self.climb = None;
+                        self.set_mode(Mode::Idle, 1.5);
+                    }
+                    return;
+                }
+            }
+        }
+        let reach = 30.0 * self.dpi * self.k();
+        let side_x = if plan.left_side {
+            plan.ledge.left - reach
+        } else {
+            plan.ledge.right + reach
+        };
+        if !plan.going_up {
+            // Walk over to the wall first.
+            let diff = side_x - self.center();
+            if diff.abs() > 4.0 * self.dpi {
+                self.facing = if diff > 0.0 { 1 } else { -1 };
+                self.x += diff.signum() * (self.walk_speed() * 1.3 * dt).min(diff.abs());
+            } else {
+                plan.going_up = true;
+                self.facing = if plan.left_side { 1 } else { -1 };
+            }
+            self.climb = Some(plan);
+            if Instant::now() >= self.mode_until {
+                self.climb = None;
+                self.set_mode(Mode::Idle, 2.0);
+            }
+            return;
+        }
+        // Flutter up the side of the window.
+        self.x = side_x - self.ww / 2.0;
+        self.y -= CLIMB_SPEED * self.dpi * dt;
+        let top = plan.ledge.top - self.wh;
+        if self.y <= top {
+            self.y = top;
+            let inward = 50.0 * self.dpi * self.k();
+            let c = if plan.left_side {
+                plan.ledge.left + inward
+            } else {
+                plan.ledge.right - inward
+            };
+            self.x = c - self.ww / 2.0;
+            self.surface = Surface::Window(plan.ledge);
+            self.climb = None;
+            let secs = self.dice.range(25.0, 75.0);
+            self.perch_until = Instant::now() + Duration::from_secs_f64(secs);
+            self.set_mode(Mode::Celebrate, 1.2);
+            self.say(Say::Perch);
+            self.with_profile(|p| p.traits.nudge(crate::personality::Trait::Courage, 0.5));
+            let first = self.with_profile(|p| p.milestone("climbed"));
+            if first || self.dice.chance(0.1) {
+                self.diary("climbed");
+            }
+        } else {
+            self.climb = Some(plan);
+        }
+    }
+
+    fn physics(&mut self, dt: f64) {
         // A press becomes a pick-up once the mouse moves a few pixels.
         if let (Some(g), Some((cx, cy))) = (self.grab.as_mut(), self.cursor) {
             if !g.moved && ((cx - g.start_x).abs() + (cy - g.start_y).abs()) > 6.0 * self.dpi {
                 g.moved = true;
                 self.mode = Mode::Held;
+                self.surface = Surface::Taskbar;
+                self.climb = None;
                 self.vx = 0.0;
                 self.vy = 0.0;
                 self.maybe_say(Say::Held, 0.6);
             }
         }
+
+        if !self.mode.airborne() {
+            self.track_perch(dt);
+        }
+        let (lo, hi) = self.center_bounds();
 
         match self.mode {
             Mode::Held => {
@@ -522,6 +892,7 @@ impl Brain {
                 }
             }
             Mode::Falling => {
+                let feet_before = self.y + self.wh;
                 self.vy += GRAVITY * self.dpi * dt;
                 self.vx *= 1.0 - 0.4 * dt;
                 self.x += self.vx * dt;
@@ -537,7 +908,32 @@ impl Brain {
                     self.y = top;
                     self.vy = self.vy.abs() * 0.3;
                 }
-                if self.y >= ground {
+                // Landing on a window on the way down.
+                if self.vy > 0.0 {
+                    let feet = self.y + self.wh;
+                    let c = self.center();
+                    let margin = 25.0 * self.dpi;
+                    let windows = self.fresh_ledges(Duration::from_millis(250));
+                    let landing = windows.iter().copied().find(|l| {
+                        feet_before <= l.top
+                            && feet >= l.top
+                            && c > l.left + margin
+                            && c < l.right - margin
+                            && l.top > self.area.y + 90.0 * self.dpi
+                            && !covered(&windows, l.id, c, l.top + 3.0)
+                    });
+                    if let Some(l) = landing {
+                        self.surface = Surface::Window(l);
+                        self.y = l.top - self.wh;
+                        self.vx = 0.0;
+                        self.vy = 0.0;
+                        let secs = self.dice.range(20.0, 60.0);
+                        self.perch_until = Instant::now() + Duration::from_secs_f64(secs);
+                        self.land();
+                    }
+                }
+                let ground = self.taskbar_ground();
+                if self.mode == Mode::Falling && self.y >= ground {
                     self.y = ground;
                     if self.vy > 450.0 * self.dpi {
                         self.vy = -self.vy * 0.38;
@@ -549,7 +945,8 @@ impl Brain {
                     }
                 }
             }
-            Mode::Walk | Mode::Chase | Mode::Tired => {
+            Mode::Climb => self.climb_step(dt),
+            Mode::Walk | Mode::Chase | Mode::Shy | Mode::Tired => {
                 let target = if self.mode == Mode::Chase {
                     self.cursor.map(|c| c.0).unwrap_or(self.center())
                 } else {
@@ -558,6 +955,8 @@ impl Brain {
                 let mut speed = self.walk_speed();
                 if self.mode == Mode::Chase {
                     speed *= 2.2;
+                } else if self.mode == Mode::Shy {
+                    speed *= 2.6;
                 }
                 let diff = target.clamp(lo, hi) - self.center();
                 if self.mode == Mode::Tired {
@@ -573,14 +972,14 @@ impl Brain {
             _ => {}
         }
 
-        // Anything that isn't being held or flying should be standing on the taskbar.
-        if !matches!(self.mode, Mode::Held | Mode::Falling) {
+        // Anything that isn't in the air should be standing on something.
+        if !self.mode.airborne() && self.mode != Mode::Hidden {
+            let ground = self.ground();
             if self.y < ground - 2.0 {
-                self.vx = 0.0;
-                self.vy = 0.0;
-                self.mode = Mode::Falling;
+                self.fall(0.0, 0.0);
             } else {
                 self.y = ground;
+                let (lo, hi) = self.center_bounds();
                 let c = self.center().clamp(lo, hi);
                 self.x = c - self.ww / 2.0;
             }
@@ -593,6 +992,9 @@ impl Brain {
         self.throw_peak = 0.0;
         if speed < 300.0 {
             self.set_mode(Mode::Idle, 1.5);
+            if matches!(self.surface, Surface::Window(_)) {
+                self.maybe_say(Say::Perch, 0.6);
+            }
             return;
         }
         let brave = self.with_profile(|p| {
@@ -640,13 +1042,13 @@ impl Brain {
                 if self.mode == Mode::Sleep {
                     self.set_mode(Mode::Wake, 2.2);
                     self.say(Say::Wake);
-                } else if !matches!(self.mode, Mode::Held | Mode::Falling | Mode::Hidden) {
+                } else if !self.mode.airborne() && self.mode != Mode::Hidden {
                     self.sleep(SleepKind::TuckedIn, 3600.0);
                     self.bubble = None;
                 }
             }
             Event::BuildStart => {
-                if !matches!(self.mode, Mode::Held | Mode::Falling | Mode::Hidden) {
+                if !self.mode.airborne() && self.mode != Mode::Hidden {
                     self.set_mode(Mode::Supervise, 600.0);
                     self.say(Say::BuildStart);
                 }
@@ -656,7 +1058,7 @@ impl Brain {
                 let levelled = self.with_profile(|p| p.on_build(passed));
                 let (n_pass, n_fail) =
                     self.with_profile(|p| (p.habits.builds_passed, p.habits.builds_failed));
-                if !matches!(self.mode, Mode::Held | Mode::Falling | Mode::Hidden) {
+                if !self.mode.airborne() && self.mode != Mode::Hidden {
                     if passed {
                         self.confetti += 1;
                         self.set_mode(Mode::Celebrate, 3.5);
@@ -674,6 +1076,26 @@ impl Brain {
                 }
                 self.after_xp(levelled);
             }
+            Event::ShowStats => {
+                if self.mode == Mode::Hidden {
+                    self.unhide();
+                }
+                self.show_stats(9.0);
+            }
+            Event::HideFor(secs) => {
+                if self.grab.is_none() {
+                    let _ = self.win.hide();
+                    self.bubble = None;
+                    self.climb = None;
+                    self.mode = Mode::Hidden;
+                    self.hide_until = Some(Instant::now() + Duration::from_secs(secs));
+                }
+            }
+            Event::ShowNow => {
+                if self.mode == Mode::Hidden {
+                    self.unhide();
+                }
+            }
             Event::Ready | Event::ProfileChanged => self.force_emit = true,
         }
     }
@@ -685,16 +1107,25 @@ impl Brain {
             self.vx = self.vx.clamp(-cap, cap);
             self.vy = self.vy.clamp(-cap, cap);
             self.throw_peak = self.vx.hypot(self.vy);
+            self.surface = Surface::Taskbar;
             self.mode = Mode::Falling;
             let c = (self.center(), self.y + self.wh / 2.0);
             self.refresh_area(c);
             return;
         }
         // A click without moving.
-        if self.mode == Mode::Sleep {
-            self.set_mode(Mode::Wake, 2.2);
-            self.say(Say::WakeGrumpy);
-            return;
+        match self.mode {
+            Mode::Sleep => {
+                self.set_mode(Mode::Wake, 2.2);
+                self.say(Say::WakeGrumpy);
+                return;
+            }
+            Mode::Sign => {
+                self.set_mode(Mode::Idle, 1.5);
+                self.say(Say::BreakSnoozed);
+                return;
+            }
+            _ => {}
         }
         if self.pets_this_hour.0.elapsed() > Duration::from_secs(3600) {
             self.pets_this_hour = (Instant::now(), 0);
@@ -721,28 +1152,58 @@ impl Brain {
                 let (l, t, r, b) = self.pet_rect();
                 cx >= l && cx <= r && cy >= t && cy <= b
             }
-            None => true,
+            None => false,
         };
         let ignore = !(over || self.grab.is_some());
         if ignore != self.ignoring_cursor {
             let _ = self.win.set_ignore_cursor_events(ignore);
             self.ignoring_cursor = ignore;
         }
+
+        // Hover over Lint for a moment and it tells you how the PC is doing.
+        let calm = !self.mode.airborne()
+            && self.grab.is_none()
+            && !matches!(self.mode, Mode::Chase | Mode::Shy);
+        match (over && calm, self.hover, self.cursor) {
+            (true, None, Some((cx, cy))) => self.hover = Some((Instant::now(), cx, cy, false)),
+            (true, Some((since, sx, sy, shown)), Some((cx, cy))) => {
+                let still = (cx - sx).abs() + (cy - sy).abs() < 14.0 * self.dpi;
+                if !shown && still && since.elapsed() > Duration::from_millis(1100) {
+                    self.show_stats(6.0);
+                    self.hover = Some((since, sx, sy, true));
+                } else if !shown && !still {
+                    self.hover = Some((Instant::now(), cx, cy, false));
+                } else if shown && self.stats_refresh.elapsed() > Duration::from_secs(2) {
+                    // Keep the numbers live while you keep hovering.
+                    if self.bubble.as_ref().map_or(false, |b| b.kind == "stats") {
+                        self.show_stats(4.0);
+                    }
+                }
+            }
+            _ => self.hover = None,
+        }
     }
 
-    fn handle_fullscreen(&mut self, snap: &Snapshot) {
-        if snap.fullscreen
-            && self.grab.is_none()
-            && self.mode != Mode::Hidden
-            && self.mode != Mode::Falling
-        {
+    fn unhide(&mut self) {
+        let _ = self.win.show();
+        self.hide_until = None;
+        self.surface = Surface::Taskbar;
+        self.y = self.taskbar_ground();
+        self.set_mode(Mode::Idle, 2.0);
+    }
+
+    fn handle_hiding(&mut self, snap: &Snapshot) {
+        if snap.fullscreen && self.grab.is_none() && self.mode != Mode::Hidden {
             let _ = self.win.hide();
             self.bubble = None;
+            self.climb = None;
             self.mode = Mode::Hidden;
-        } else if !snap.fullscreen && self.mode == Mode::Hidden {
-            let _ = self.win.show();
-            self.set_mode(Mode::Idle, 2.0);
-            self.maybe_say(Say::Back, 0.5);
+        } else if self.mode == Mode::Hidden && !snap.fullscreen {
+            let asked_to_hide = self.hide_until.map_or(false, |t| Instant::now() < t);
+            if !asked_to_hide {
+                self.unhide();
+                self.maybe_say(Say::Back, 0.5);
+            }
         }
     }
 
@@ -751,14 +1212,20 @@ impl Brain {
             return;
         }
         self.last_minute = Instant::now();
-        let hour = Local::now().hour();
+        let now = Local::now();
+        let (hour, minute) = (now.hour(), now.minute());
         self.daily_entry();
 
         if snap.idle_secs < 60 {
             self.streak += 1;
+            self.work_mins += 1;
             self.on_break = false;
-            let levelled = self.with_profile(|p| p.on_active_minute(hour));
+            let first_today = self.with_profile(|p| p.habits.today_first.is_none());
+            let levelled = self.with_profile(|p| p.on_active_minute(hour, minute));
             self.after_xp(levelled);
+            if first_today {
+                self.greet_by_the_clock(hour, minute);
+            }
             if self.streak > 0 && self.streak % 45 == 0 {
                 let levelled = self.with_profile(|p| p.on_focus_session());
                 let n = self.with_profile(|p| p.habits.focus_sessions);
@@ -767,24 +1234,85 @@ impl Brain {
                 }
                 self.after_xp(levelled);
             }
-        } else if snap.idle_secs >= 600 && !self.on_break {
-            self.on_break = true;
-            if self.streak >= 20 {
-                self.with_profile(|p| p.on_long_break());
-                let n = self.with_profile(|p| p.habits.long_breaks);
-                if n == 1 || n % 5 == 0 {
-                    self.diary("long_break");
+            self.maybe_remind_break();
+        } else {
+            if snap.idle_secs >= 180 && self.work_mins >= 20 {
+                // You took a break.
+                if self.reminded {
+                    self.with_profile(|p| p.habits.breaks_taken += 1);
+                    let n = self.with_profile(|p| p.habits.breaks_taken);
+                    if n == 1 || n % 5 == 0 {
+                        self.diary("break_taken");
+                    }
+                    self.thank_on_return = true;
                 }
+                self.work_mins = 0;
+                self.last_reminder = 0;
+                self.reminded = false;
             }
-            self.streak = 0;
+            if snap.idle_secs >= 600 && !self.on_break {
+                self.on_break = true;
+                if self.streak >= 20 {
+                    self.with_profile(|p| p.on_long_break());
+                    let n = self.with_profile(|p| p.habits.long_breaks);
+                    if n == 1 || n % 5 == 0 {
+                        self.diary("long_break");
+                    }
+                }
+                self.streak = 0;
+            }
         }
 
-        let (owl, bird) = self.with_profile(|p| (p.is_night_owl(), p.is_early_bird()));
+        let (owl, bird, shy, minutes) = self.with_profile(|p| {
+            (
+                p.is_night_owl(),
+                p.is_early_bird(),
+                p.is_shy(),
+                p.habits.minutes_together,
+            )
+        });
         if owl && self.with_profile(|p| p.milestone("night_owl")) {
             self.diary("night_owl");
         }
         if bird && self.with_profile(|p| p.milestone("early_bird")) {
             self.diary("early_bird");
+        }
+        if !shy && minutes > 30 && self.with_profile(|p| p.milestone("not_shy")) {
+            self.diary("not_shy");
+        }
+    }
+
+    fn maybe_remind_break(&mut self) {
+        let every = self.with_profile(|p| p.break_minutes);
+        if every == 0 || self.work_mins < every || self.work_mins - self.last_reminder < every {
+            return;
+        }
+        if !(self.mode.casual() || self.mode == Mode::Tired) {
+            return;
+        }
+        self.last_reminder = self.work_mins;
+        self.reminded = true;
+        self.with_profile(|p| p.habits.breaks_reminded += 1);
+        self.set_mode(Mode::Sign, 25.0);
+        let p = self.profile_copy();
+        let line = quips::line(Say::Break, &p, &mut self.dice);
+        let text = format!("{} minutes of work. {line}", self.work_mins);
+        // A reminder you turned on, so it shows even in Quiet mode.
+        self.bubble_for(text, "say", 10.0);
+        self.last_chat = Instant::now();
+    }
+
+    /// Lint knows your usual hours and notices when you're early or late.
+    fn greet_by_the_clock(&mut self, hour: u32, minute: u32) {
+        let p = self.profile_copy();
+        if !p.knows_your_hours() {
+            return;
+        }
+        let diff = hour as f32 + minute as f32 / 60.0 - p.habits.start_hour_avg;
+        if diff < -1.0 {
+            self.say(Say::Early);
+        } else if diff > 1.5 {
+            self.say(Say::Late);
         }
     }
 
@@ -794,6 +1322,7 @@ impl Brain {
             if p.last_day == today {
                 false
             } else {
+                p.on_new_day();
                 p.last_day = today.clone();
                 p.days_seen += 1;
                 true
@@ -811,19 +1340,33 @@ impl Brain {
     fn view(&self) -> View {
         let p = self.profile_copy();
         let mut accessories = p.accessories();
-        if self.mode == Mode::Supervise {
-            accessories.push("hardhat");
+        match self.mode {
+            Mode::Supervise => accessories.push("hardhat"),
+            Mode::Sign => accessories.push("sign"),
+            _ => {}
         }
+        let wall = match (self.mode, self.climb) {
+            (Mode::Climb, Some(c)) if c.going_up => {
+                if c.left_side {
+                    1
+                } else {
+                    -1
+                }
+            }
+            _ => 0,
+        };
         View {
             mode: self.mode.name(),
             facing: self.facing,
-            bubble: self.bubble.as_ref().map(|b| b.0.clone()),
+            bubble: self.bubble.as_ref().map(|b| b.text.clone()),
+            bubble_kind: self.bubble.as_ref().map_or("say", |b| b.kind),
             level: p.level(),
             scale: p.stage_scale(),
             accessories,
             hearts: self.hearts,
             confetti: self.confetti,
             name: p.name.clone(),
+            wall,
         }
     }
 
@@ -877,12 +1420,11 @@ impl Brain {
                 self.release();
             }
 
-            let snap = self.sensors.lock().map(|s| s.clone()).unwrap_or_default();
-            self.handle_fullscreen(&snap);
+            let snap = self.snapshot();
+            self.handle_hiding(&snap);
 
             if self.mode != Mode::Hidden {
-                if !matches!(self.mode, Mode::Held | Mode::Falling)
-                    && self.last_area_check.elapsed() > Duration::from_secs(5)
+                if !self.mode.airborne() && self.last_area_check.elapsed() > Duration::from_secs(5)
                 {
                     let c = (self.center(), self.y + self.wh / 2.0);
                     self.refresh_area(c);
@@ -905,10 +1447,8 @@ impl Brain {
             }
 
             self.minute_tick(&snap);
-            if let Some((_, until)) = &self.bubble {
-                if now >= *until {
-                    self.bubble = None;
-                }
+            if self.bubble.as_ref().map_or(false, |b| now >= b.until) {
+                self.bubble = None;
             }
             self.emit();
             if self.last_save.elapsed() > Duration::from_secs(60) {
@@ -918,6 +1458,8 @@ impl Brain {
             let busy = self.mode.moving() || self.grab.is_some();
             let nap = if busy {
                 16
+            } else if self.mode == Mode::Hidden {
+                500
             } else if self.mode == Mode::Sleep {
                 120
             } else {

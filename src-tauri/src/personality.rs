@@ -148,6 +148,18 @@ pub struct Habits {
     pub best_throw: f32,
     /// One-off things Lint has already written about, so it doesn't repeat itself.
     pub milestones: Vec<String>,
+    /// Your usual start and finish times, as hours of the day (9.5 is 9:30).
+    pub start_hour_avg: f32,
+    pub end_hour_avg: f32,
+    /// How many days have gone into those averages.
+    pub hours_days: u32,
+    /// Today's first and latest active times.
+    pub today_first: Option<f32>,
+    pub today_last: f32,
+    /// Active minutes in each hour of the day, to find your busiest hour.
+    pub hour_minutes: Vec<u32>,
+    pub breaks_reminded: u32,
+    pub breaks_taken: u32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -170,6 +182,8 @@ pub struct Profile {
     /// Local date (YYYY-MM-DD) Lint last saw you, for the daily diary entry.
     pub last_day: String,
     pub days_seen: u32,
+    /// Remind you to take a break after this many minutes of work. 0 turns it off.
+    pub break_minutes: u32,
 }
 
 impl Default for Profile {
@@ -214,6 +228,7 @@ impl Profile {
             quiet: false,
             last_day: String::new(),
             days_seen: 0,
+            break_minutes: 50,
         }
     }
 
@@ -328,9 +343,19 @@ impl Profile {
         }
     }
 
-    /// Called once per minute while the user is active.
-    pub fn on_active_minute(&mut self, hour: u32) -> Option<u32> {
+    /// Called once per minute while the user is active. `hour` is the hour of
+    /// the day and `minute` the minute within it.
+    pub fn on_active_minute(&mut self, hour: u32, minute: u32) -> Option<u32> {
         self.habits.minutes_together += 1;
+        let h = hour as f32 + minute as f32 / 60.0;
+        if self.habits.today_first.is_none() {
+            self.habits.today_first = Some(h);
+        }
+        self.habits.today_last = h;
+        if self.habits.hour_minutes.len() != 24 {
+            self.habits.hour_minutes = vec![0; 24];
+        }
+        self.habits.hour_minutes[(hour as usize).min(23)] += 1;
         if hour >= 22 || hour < 5 {
             self.habits.night_owl = (self.habits.night_owl + 0.4).min(100.0);
         } else if (5..10).contains(&hour) {
@@ -364,6 +389,43 @@ impl Profile {
             self.traits.nudge(Trait::Drama, 0.7);
             self.add_xp(5)
         }
+    }
+
+    /// Folds yesterday's start and finish times into the usual ones.
+    pub fn on_new_day(&mut self) {
+        let h = &mut self.habits;
+        if let Some(first) = h.today_first.take() {
+            if h.hours_days == 0 {
+                h.start_hour_avg = first;
+                h.end_hour_avg = h.today_last;
+            } else {
+                h.start_hour_avg = h.start_hour_avg * 0.8 + first * 0.2;
+                h.end_hour_avg = h.end_hour_avg * 0.8 + h.today_last * 0.2;
+            }
+            h.hours_days += 1;
+        }
+    }
+
+    /// Lint knows your hours once it has seen a few days.
+    pub fn knows_your_hours(&self) -> bool {
+        self.habits.hours_days >= 3
+    }
+
+    /// The hour of the day you're usually busiest, once Lint has seen enough.
+    pub fn busiest_hour(&self) -> Option<u32> {
+        let m = &self.habits.hour_minutes;
+        if m.iter().sum::<u32>() < 120 {
+            return None;
+        }
+        m.iter()
+            .enumerate()
+            .max_by_key(|(_, v)| **v)
+            .map(|(i, _)| i as u32)
+    }
+
+    /// Is Lint still shy around you? Every Lint starts out shy.
+    pub fn is_shy(&self) -> bool {
+        self.traits.affection < 25.0
     }
 
     /// Returns true the first time a milestone is reached.
@@ -421,9 +483,25 @@ mod tests {
     }
 
     #[test]
+    fn learns_your_hours() {
+        let mut p = Profile::hatch();
+        for day in 0..4 {
+            p.on_active_minute(9, 0);
+            p.on_active_minute(18, 30);
+            p.on_new_day();
+            assert_eq!(p.habits.hours_days, day + 1);
+        }
+        assert!(p.knows_your_hours());
+        assert!((p.habits.start_hour_avg - 9.0).abs() < 0.01);
+        assert!((p.habits.end_hour_avg - 18.5).abs() < 0.01);
+        assert!(p.is_shy() || p.traits.affection >= 25.0);
+    }
+
+    #[test]
     fn old_save_files_still_load() {
         let p: Profile = serde_json::from_str(r#"{"name":"Fuzz","xp":200}"#).unwrap();
         assert_eq!(p.name, "Fuzz");
         assert_eq!(p.level(), 3);
+        assert_eq!(p.break_minutes, 50);
     }
 }

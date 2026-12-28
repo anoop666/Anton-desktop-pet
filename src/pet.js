@@ -13,6 +13,10 @@ const LOOK = {
   idle: ["open", "smile"],
   groom: ["closed", "smile"],
   chase: ["sparkle", "open"],
+  shy: ["closed", "wavy"],
+  climb: ["closed", "wavy"],
+  sign: ["happy", "smile"],
+  hungry: ["tired", "open"],
   sleep: ["closed", "flat"],
   tired: ["tired", "wavy"],
   held: ["wide", "open"],
@@ -25,7 +29,7 @@ const LOOK = {
   supervise: ["open", "flat"],
   hidden: ["closed", "flat"],
 };
-const ACCESSORIES = ["scarf", "headlamp", "glasses", "crown", "hardhat"];
+const ACCESSORIES = ["scarf", "headlamp", "glasses", "crown", "hardhat", "sign"];
 const CONFETTI = ["#F6C744", "#E0603F", "#6FB3E0", "#8E83A3", "#7BC47F", "#F08FA4"];
 
 let seen = null;
@@ -37,10 +41,12 @@ function apply(v) {
   moth.dataset.eyes = eyes;
   moth.dataset.mouth = mouth;
   pet.classList.toggle("left", v.facing < 0);
+  pet.dataset.wall = String(v.wall || 0);
   pet.style.transform = `scale(${v.scale})`;
   for (const a of ACCESSORIES) moth.classList.toggle(`has-${a}`, v.accessories.includes(a));
 
   bubble.style.bottom = `${Math.round(104 * v.scale)}px`;
+  bubble.classList.toggle("stats", v.bubble_kind === "stats");
   if (v.bubble && v.bubble !== bubbleText) {
     bubble.textContent = v.bubble;
     bubble.classList.add("show");

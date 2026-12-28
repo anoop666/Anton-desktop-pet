@@ -16,13 +16,17 @@ No two Lints are the same. Each one hatches with slightly random traits, and tho
 ## What Lint does
 
 - **Walks the taskbar** and wanders, grooms its antennae, sits around, or chases your cursor. Lint is a moth, and the cursor is the brightest thing on the screen.
+- **Climbs your windows.** Curious, brave Lints flutter up the side of an open window and sit on top of it. Move the window and Lint rides along. Drag it too fast, minimise it or close it, and Lint falls off, loudly. Throw Lint and it can land on a window too.
+- **Tells you how your PC is doing.** Hover over Lint for a second, or pick "PC check-up" in the tray menu, for CPU, RAM, disk space, network speed, battery and uptime, with a comment from Lint. The card shows live meters too.
+- **Reminds you to take breaks.** After 50 minutes of work (you can change it, or turn it off) Lint holds up a "BREAK?" sign. Click Lint to snooze it. Take the break and Lint notices.
+- **Gets hungry on low battery** and has a snack when you plug in the charger.
 - **Pick it up and throw it.** Lint bounces off the screen edges and lands on the taskbar. Brave Lints shout "again!". Scared ones get dizzy and write about it in their diary.
 - **Click to pet.** Hearts. A bond builds over time.
 - **Naps when you're away** and wakes up when you come back, pretending it was never asleep.
 - **Gets tired when your CPU is hot**: droopy antennae, sweat drops, panting.
 - **Supervises builds.** Lint notices when a compiler is running (rustc, MSBuild, cl, javac, gcc, clang and more) and puts on a hard hat.
 - **Celebrates passing builds and faints at failing ones**, if you tell it how the build went (see below).
-- **Hides during full-screen games, videos and presentations**, then comes back.
+- **Hides during full-screen games, videos and presentations**, then comes back. Windows can't tell apps when you're sharing your screen, so for calls there's "Hide for 30 minutes" in the tray menu.
 - **Clicks pass straight through** everywhere except Lint itself, so it never gets in your way.
 - **Silent.** No sounds, ever. Speech bubbles are rare, and Quiet mode turns them off.
 
@@ -40,7 +44,9 @@ Lint has five traits, each on a scale:
 
 Traits change what Lint does (how far it wanders, how soon it naps, how often it chases you, how big its reactions are) and what it says.
 
-Lint also learns your rhythm. Work late and Lint becomes a night owl too. Start early and it gets sleepy late at night.
+Every Lint starts out a little shy: it scoots away from your cursor and hides its face. Pet it and spend time together and it warms up, until it's the one following you around.
+
+Lint also learns your rhythm. It works out when you usually start and finish, notices when you're early or late, and spots your busiest hour. Work late and Lint becomes a night owl too. Start early and it gets sleepy late at night.
 
 It grows up as well. Every minute you spend working together earns XP, and Lint levels up from **Dust Speck** to **The Original Bug**, getting a little bigger and unlocking a scarf, a headlamp, glasses and finally a crown.
 
@@ -72,15 +78,16 @@ Windows may show a blue "Windows protected your PC" screen, because the installe
 
 | Do this | Lint does |
 | --- | --- |
-| Click | Gets petted |
+| Click | Gets petted (or snoozes a break reminder) |
+| Hover for a second | Shows a PC check-up |
 | Drag and let go | Gets thrown |
 | Double-click | Opens its card |
 | Right-click | Tucks in for a nap, or wakes up |
-| Tray icon, right-click | Card, nap, Quiet mode, pretend builds, Quit |
+| Tray icon, right-click | Card, PC check-up, nap, hide for 30 minutes, Quiet mode, pretend builds, Quit |
 
 ## Privacy
 
-Lint never connects to the internet. It knows how busy your CPU is, how long since you last touched the keyboard or mouse (not what you typed or clicked), whether a full-screen app is showing, and the names of running compiler processes. It saves its personality, level and diary to `%APPDATA%\io.github.anoop666.lintthemoth\lint.json`. Delete that file to hatch a brand-new Lint.
+Lint never connects to the internet. It knows how busy your CPU, memory, disk and network are, your battery level, how long since you last touched the keyboard or mouse (not what you typed or clicked), whether a full-screen app is showing, the names of running compiler processes, and the positions of open windows so it can climb them (never their titles or contents). It saves its personality, level and diary to `%APPDATA%\io.github.anoop666.lintthemoth\lint.json`. Delete that file to hatch a brand-new Lint.
 
 ## Build it yourself
 
@@ -99,7 +106,7 @@ npm run build    # make the installer in src-tauri/target/release/bundle/nsis
 - `src-tauri/src/quips.rs` is everything Lint says.
 - `src-tauri/src/sensors.rs` reads CPU use, idle time, full-screen state and running compilers.
 - `src-tauri/src/hook.rs` is the local build hook.
-- `src/` draws Lint: one SVG, with every pose done in CSS.
+- `src/` draws Lint: one SVG, with every pose done in CSS. `tools/build_front.py` regenerates the SVG in `src/index.html` from `tools/moth.py`.
 
 ### Releasing a new version
 

@@ -26,6 +26,20 @@ pub enum Say {
     NightOwl,
     Bedtime,
     Back,
+    Shy,
+    Climb,
+    Perch,
+    FellOff,
+    JumpDown,
+    Quake,
+    Break,
+    BreakSnoozed,
+    BreakThanks,
+    Hungry,
+    Fed,
+    RamFull,
+    Early,
+    Late,
 }
 
 fn pool(say: Say, p: &Profile) -> &'static [&'static str] {
@@ -193,6 +207,74 @@ fn pool(say: Say, p: &Profile) -> &'static [&'static str] {
             "Shouldn't you be asleep? Asking for a moth.",
         ],
         Say::Back => &["Is the movie over?", "I hid. Very well, too."],
+        Say::Shy => &[
+            "Oh! Hi. I'm new here.",
+            "Please don't look at me, I'm fluffing.",
+            "*hides behind own wings*",
+        ],
+        Say::Climb if t.courage < 35.0 => &[
+            "Going up. Don't watch. Don't watch.",
+            "Is this safe? This doesn't feel safe.",
+        ],
+        Say::Climb => &[
+            "Going up! For science.",
+            "Mountain spotted. Must climb.",
+            "Flap flap flap flap flap.",
+        ],
+        Say::Perch => &[
+            "The view up here is incredible.",
+            "I am king of this window.",
+            "Nobody close this window. I live here now.",
+        ],
+        Say::FellOff if dramatic => &["WHERE DID THE FLOOR GO", "You closed my HOUSE."],
+        Say::FellOff => &["Whoa! The window left.", "Okay, that was a short trip."],
+        Say::JumpDown => &["Wheee!", "Geronimooooo!", "Coming down!"],
+        Say::Quake => &["Earthquake!", "Hey! I was standing on that!"],
+        Say::Break if clingy => &[
+            "I miss your face. Stretch with me?",
+            "Break time? I'll keep your seat warm.",
+        ],
+        Say::Break if lazy => &[
+            "Nap break? I'll join you.",
+            "You've worked so hard. Let's both lie down.",
+        ],
+        Say::Break => &[
+            "Break time? Stretch, water, look out of a window.",
+            "Your eyes would love a little rest.",
+        ],
+        Say::BreakSnoozed => &[
+            "Fine. I'll ask again later.",
+            "Okay, okay. Back to work, both of us.",
+        ],
+        Say::BreakThanks => &[
+            "Welcome back. Did you drink water?",
+            "Refreshed? You look refreshed.",
+        ],
+        Say::Hungry if dramatic => &[
+            "Battery so low I can see the light at the end of the cable.",
+            "I'm STARVING. Plug me in. Plug us in.",
+        ],
+        Say::Hungry => &[
+            "Battery's getting low. I'm peckish.",
+            "Snack time? A charger would do.",
+        ],
+        Say::Fed => &[
+            "Mmm. Electricity.",
+            "Nom nom nom. Thank you.",
+            "Delicious volts.",
+        ],
+        Say::RamFull => &[
+            "RAM's almost full. I'm getting squished in here.",
+            "Too many tabs. Even I can feel it.",
+        ],
+        Say::Early => &[
+            "You're early today! Did someone spill coffee on your alarm?",
+            "Up before your usual time. Impressive.",
+        ],
+        Say::Late => &[
+            "Late start? I won't tell anyone.",
+            "There you are. I was about to file a missing person report.",
+        ],
     }
 }
 
@@ -244,6 +326,24 @@ pub fn diary_for(event: &str, p: &Profile, dice: &mut Dice) -> String {
         ],
         "early_bird" => &[
             "The human starts early. I'm adjusting my sleep schedule. Yawning, but proud.",
+        ],
+        "climbed" => &[
+            "Climbed a window today. Sat on the title bar like a tiny gargoyle. Braver now.",
+            "Reached the top of a window. Planted a flag. Nobody saw. Still counts.",
+        ],
+        "fell_off" => &[
+            "Was sitting on a window when it vanished. Fell. The human didn't even say sorry.",
+            "Lost my window today. Fell all the way to the taskbar. I'm fine. Mostly fluff.",
+        ],
+        "break_taken" => &[
+            "Asked the human to take a break and they did! We make a good team.",
+            "The human took a break when I asked. I feel very important.",
+        ],
+        "hungry" => &[
+            "Battery got low and I got hungry. The human plugged in the charger. I think they love me.",
+        ],
+        "not_shy" => &[
+            "Decided the human is alright actually. I'm not shy anymore.",
         ],
         _ => &["Nothing happened today. It was lovely."],
     };
