@@ -70,7 +70,7 @@ There's also `POST /build/start` to make Bugsy put its hard hat on, and the tray
 
 ## Install
 
-Download the latest `Bugsy the Moth_x.y.z_x64-setup.exe` from the [Releases page](../../releases) and run it. It installs for your user only, with no admin rights.
+Download the latest `Bugsy the Moth_x.y.z_x64-setup.exe` from the [Releases page](https://github.com/anoop666/bugsy-desktop-pet/releases) and run it. It installs for your user only, with no admin rights.
 
 Windows may show a blue "Windows protected your PC" screen, because the installer isn't code-signed. Click **More info**, then **Run anyway**.
 
