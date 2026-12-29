@@ -1,4 +1,4 @@
-"""Regenerates src/index.html, src/bugsy-happy.svg and docs/bugsy.svg from moth.py.
+"""Regenerates src/index.html, src/bugsy-happy.svg and docs/anton.svg from moth.py.
 
 Run from the repo root:  python3 tools/build_front.py .
 """
@@ -41,4 +41,4 @@ html = f'''<!doctype html>
 open(os.path.join(src, "index.html"), "w").write(html)
 # A static happy Bugsy for the card window and README.
 open(os.path.join(src, "bugsy-happy.svg"), "w").write(svg("happy","grin",("scarf",),static=True,fx=False))
-open(os.path.join(root, "docs", "bugsy.svg"), "w").write(svg("open","smile",(),static=True,fx=False))
+open(os.path.join(root, "docs", "anton.svg"), "w").write(svg("open","smile",(),static=True,fx=False))
