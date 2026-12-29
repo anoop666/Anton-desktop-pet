@@ -34,9 +34,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "Lint the Moth ${{ github.ref_name }}"
+          releaseName: "Bugsy the Moth ${{ github.ref_name }}"
           releaseBody: |
-            Download `Lint the Moth_*_x64-setup.exe` below and run it. It installs for your user only, with no admin rights needed.
+            Download `Bugsy the Moth_*_x64-setup.exe` below and run it. It installs for your user only, with no admin rights needed.
 
             Windows may show a blue "Windows protected your PC" screen, because the installer isn't code-signed yet. Click **More info**, then **Run anyway**.
           releaseDraft: true

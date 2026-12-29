@@ -1,4 +1,4 @@
-//! Everything Lint says. Lint is a small, round, overdramatic moth who is
+//! Everything Bugsy says. Bugsy is a small, round, overdramatic moth who is
 //! convinced that its great-great-grand-larva was the first actual bug ever
 //! found in a computer, and who therefore considers itself senior staff.
 
@@ -279,14 +279,22 @@ fn pool(say: Say, p: &Profile) -> &'static [&'static str] {
 }
 
 pub fn line(say: Say, p: &Profile, dice: &mut Dice) -> String {
-    dice.pick(pool(say, p)).to_string()
+    dice.pick(pool(say, p)).replace("{name}", &p.name)
+}
+
+/// What a brand-new moth says before it has a name.
+pub fn name_me(p: &Profile) -> String {
+    format!(
+        "Hi! I just hatched. They call me {}, but you can pick my name. Double-click me!",
+        p.name
+    )
 }
 
 pub fn level_up(level: u32, title: &str) -> String {
     format!("I feel... fluffier. Level {level}: {title}!")
 }
 
-/// Diary entries are written in Lint's voice and explain what it learned.
+/// Diary entries are written in Bugsy's voice and explain what it learned.
 pub fn diary_for(event: &str, p: &Profile, dice: &mut Dice) -> String {
     let dramatic = p.traits.drama > 65.0;
     let options: &[&str] = match event {

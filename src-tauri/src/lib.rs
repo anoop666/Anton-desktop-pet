@@ -1,4 +1,4 @@
-//! Lint the Moth: a small, overdramatic desktop pet for developers.
+//! Bugsy the Moth: a small, overdramatic desktop pet for developers.
 
 mod brain;
 mod hook;
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry};
 
 pub enum Event {
     PointerDown,
@@ -110,27 +110,18 @@ fn get_profile(state: State<AppState>) -> ProfileCard {
 }
 
 #[tauri::command]
-fn rename(state: State<AppState>, name: String) -> String {
-    let clean: String = name
-        .trim()
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(24)
-        .collect();
-    let name = if clean.is_empty() {
-        "Lint".to_string()
-    } else {
-        clean
-    };
-    {
+fn rename(app: AppHandle, state: State<AppState>, name: String) -> String {
+    let name = {
         let mut p = state.profile();
-        if p.name != name {
-            let old = std::mem::replace(&mut p.name, name.clone());
-            p.write_diary(format!(
-                "The human now calls me {name}. I used to be {old}. I like it."
-            ));
-        }
+        let name = p.rename(&name);
         p.save(&state.save_path);
+        name
+    };
+    if let Some(w) = app.get_webview_window("card") {
+        let _ = w.set_title(&format!("{name}'s card"));
+    }
+    if let Some(tray) = app.tray_by_id("bugsy") {
+        let _ = tray.set_tooltip(Some(format!("{name} the Moth")));
     }
     state.send(Event::ProfileChanged);
     name
@@ -208,6 +199,7 @@ fn show_card(app: &AppHandle) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let quiet = app.state::<AppState>().profile().quiet;
     let card = MenuItem::with_id(app, "card", "Open the pet card", true, None::<&str>)?;
+    let rename = MenuItem::with_id(app, "rename", "Rename your moth", true, None::<&str>)?;
     let stats = MenuItem::with_id(
         app,
         "stats",
@@ -233,6 +225,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &card,
+            &rename,
             &stats,
             &PredefinedMenuItem::separator(app)?,
             &sleep,
@@ -250,14 +243,19 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         *slot = Some(quiet_item.clone());
     }
 
-    let mut tray = TrayIconBuilder::with_id("lint")
-        .tooltip("Lint the Moth")
+    let name = app.state::<AppState>().profile().name.clone();
+    let mut tray = TrayIconBuilder::with_id("bugsy")
+        .tooltip(format!("{name} the Moth"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             let state = app.state::<AppState>();
             match event.id().as_ref() {
                 "card" => show_card(app),
+                "rename" => {
+                    show_card(app);
+                    let _ = app.emit_to("card", "focus-name", ());
+                }
                 "stats" => state.send(Event::ShowStats),
                 "hide" => state.send(Event::HideFor(30 * 60)),
                 "show" => state.send(Event::ShowNow),
@@ -303,7 +301,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Launching Lint again opens the card instead of hatching a second moth.
+            // Launching Bugsy again opens the card instead of hatching a second moth.
             show_card(app);
         }))
         .invoke_handler(tauri::generate_handler![
@@ -321,7 +319,7 @@ pub fn run() {
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
-            let save_path = dir.join("lint.json");
+            let save_path = dir.join("bugsy.json");
             let profile = Arc::new(Mutex::new(Profile::load(&save_path)));
             let (tx, rx) = mpsc::channel();
 
@@ -343,13 +341,23 @@ pub fn run() {
             let brain =
                 brain::Brain::new(app.handle().clone(), win, profile, sensors, rx, save_path);
             std::thread::spawn(move || brain.run());
+
+            // A brand-new moth asks for a name.
+            if !app.state::<AppState>().profile().named {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    let h = handle.clone();
+                    let _ = handle.run_on_main_thread(move || show_card(&h));
+                });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while starting Lint");
+        .expect("error while starting Bugsy");
 
     app.run(|app, event| match event {
-        // Closing the card window must not quit Lint.
+        // Closing the card window must not quit Bugsy.
         RunEvent::ExitRequested {
             code: None, api, ..
         } => api.prevent_exit(),

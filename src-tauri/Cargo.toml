@@ -1,10 +1,10 @@
 [package]
-name = "lint-the-moth"
+name = "bugsy"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "lint_lib"
+name = "bugsy_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

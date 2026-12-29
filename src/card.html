@@ -2,13 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Lint's card</title>
+<title>Your moth</title>
 <link rel="stylesheet" href="card.css" />
 </head>
 <body>
 <main>
+  <section id="welcome" hidden>
+    <h2>Your moth just hatched!</h2>
+    <p>What will you call it? You can change it any time by clicking the name below.</p>
+    <div class="row">
+      <input id="newname" maxlength="24" placeholder="Bugsy" spellcheck="false" aria-label="Name your moth" />
+      <button id="namebtn">Name it</button>
+    </div>
+    <button id="keepbtn" class="link">Keep the name Bugsy</button>
+  </section>
+
   <header>
-    <img class="portrait" src="lint-happy.svg" alt="" />
+    <img class="portrait" src="bugsy-happy.svg" alt="" />
     <div class="who">
       <input id="name" maxlength="24" spellcheck="false" aria-label="Pet name" />
       <div class="title"><span id="title"></span> &middot; level <span id="level"></span></div>
@@ -28,12 +38,12 @@
 
   <section>
     <h2>Personality</h2>
-    <p class="hint">Started a little random. It changes with how you treat <span class="pn">Lint</span> and how you work.</p>
+    <p class="hint">Started a little random. It changes with how you treat <span class="pn">Bugsy</span> and how you work.</p>
     <div id="traits"></div>
   </section>
 
   <section>
-    <h2>What <span class="pn">Lint</span> has learned about you</h2>
+    <h2>What <span class="pn">Bugsy</span> has learned about you</h2>
     <ul id="learned"></ul>
   </section>
 
@@ -61,12 +71,12 @@
     </div>
     <details>
       <summary>Hook up your real builds</summary>
-      <p>Lint already notices when a compiler is running. To tell it how a build went, add one of these to the end of your build command:</p>
+      <p>Bugsy already notices when a compiler is running. To tell it how a build went, add one of these to the end of your build command:</p>
       <pre id="hook"></pre>
     </details>
   </section>
 
-  <footer>Everything stays on this PC. <span class="pn">Lint</span> knows when you're active, never what you type. Drag to throw, click to pet, hover for a PC check-up, double-click for this card, right-click to tuck in.</footer>
+  <footer>Everything stays on this PC. <span class="pn">Bugsy</span> knows when you're active, never what you type. Drag to throw, click to pet, hover for a PC check-up, double-click for this card, right-click to tuck in.</footer>
 </main>
 <script src="card.js"></script>
 </body>

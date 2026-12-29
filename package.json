@@ -1,5 +1,5 @@
 {
-  "name": "lint-the-moth",
+  "name": "bugsy",
   "private": true,
   "version": "0.1.0",
   "description": "A small, overdramatic desktop pet for developers, built with Tauri and Rust.",

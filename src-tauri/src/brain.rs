@@ -1,5 +1,5 @@
-//! Lint's brain: decides what to do, moves the window around and talks to
-//! the web view that draws Lint. Runs on its own thread at 8 to 60 ticks a
+//! Bugsy's brain: decides what to do, moves the window around and talks to
+//! the web view that draws Bugsy. Runs on its own thread at 8 to 60 ticks a
 //! second, and sleeps longer when nothing is moving.
 
 use crate::personality::{now_secs, Dice, Profile};
@@ -74,7 +74,7 @@ impl Mode {
             Mode::Walk | Mode::Idle | Mode::Groom | Mode::Chase | Mode::Shy | Mode::Happy
         )
     }
-    /// Modes where Lint is in the air rather than standing on something.
+    /// Modes where Bugsy is in the air rather than standing on something.
     fn airborne(self) -> bool {
         matches!(self, Mode::Held | Mode::Falling | Mode::Climb)
     }
@@ -82,15 +82,15 @@ impl Mode {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SleepKind {
-    /// You were away, so Lint dozed off. Wakes when you come back.
+    /// You were away, so Bugsy dozed off. Wakes when you come back.
     Idle,
-    /// An early-bird Lint napping late at night. Wakes when the nap ends.
+    /// An early-bird Bugsy napping late at night. Wakes when the nap ends.
     Nap,
-    /// You tucked Lint in. Wakes only when you say so.
+    /// You tucked Bugsy in. Wakes only when you say so.
     TuckedIn,
 }
 
-/// What Lint is standing on.
+/// What Bugsy is standing on.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Surface {
     Taskbar,
@@ -100,12 +100,12 @@ enum Surface {
 #[derive(Clone, Copy)]
 struct ClimbPlan {
     ledge: Ledge,
-    /// True if Lint climbs the window's left side, false for the right.
+    /// True if Bugsy climbs the window's left side, false for the right.
     left_side: bool,
     going_up: bool,
 }
 
-/// What the web view needs to draw Lint. Sent only when something changes.
+/// What the web view needs to draw Bugsy. Sent only when something changes.
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct View {
     pub mode: &'static str,
@@ -348,7 +348,7 @@ impl Brain {
         }
     }
 
-    /// Where Lint's body is inside the window, matching how index.html draws it.
+    /// Where Bugsy's body is inside the window, matching how index.html draws it.
     fn pet_rect(&self) -> (f64, f64, f64, f64) {
         let k = self.k();
         let pw = 84.0 * self.dpi * k;
@@ -425,7 +425,7 @@ impl Brain {
         self.say_text(text);
     }
 
-    /// Speak only if Lint hasn't spoken for a while, so it never gets naggy.
+    /// Speak only if Bugsy hasn't spoken for a while, so it never gets naggy.
     fn maybe_say(&mut self, what: Say, chance: f64) {
         if self.last_chat.elapsed().as_secs_f64() >= self.chat_gap && self.dice.chance(chance) {
             self.say(what);
@@ -572,7 +572,7 @@ impl Brain {
             return;
         }
 
-        // Moth to a flame: the cursor is the brightest thing around. A shy Lint scoots away instead.
+        // Moth to a flame: the cursor is the brightest thing around. A shy Bugsy scoots away instead.
         if let (Some((cx, cy)), false) = (self.cursor, on_window) {
             let dx = cx - self.center();
             let near_y = cy > self.area.y + self.area.h - 420.0 * self.dpi;
@@ -743,7 +743,7 @@ impl Brain {
 
     // ---- Movement --------------------------------------------------------------------
 
-    /// Keep up with the window Lint is sitting on, and fall if it goes away.
+    /// Keep up with the window Bugsy is sitting on, and fall if it goes away.
     fn track_perch(&mut self, dt: f64) {
         let Surface::Window(old) = self.surface else {
             return;
@@ -765,7 +765,7 @@ impl Brain {
                 let dx = new.left - old.left;
                 let dy = new.top - old.top;
                 if dx.abs() + dy.abs() > 70.0 * self.dpi {
-                    // Someone dragged the window fast. Lint is flung off.
+                    // Someone dragged the window fast. Bugsy is flung off.
                     self.fall(dx / since * 0.6, (dy / since * 0.6).min(0.0));
                     self.say(Say::Quake);
                     return;
@@ -1160,7 +1160,7 @@ impl Brain {
             self.ignoring_cursor = ignore;
         }
 
-        // Hover over Lint for a moment and it tells you how the PC is doing.
+        // Hover over Bugsy for a moment and it tells you how the PC is doing.
         let calm = !self.mode.airborne()
             && self.grab.is_none()
             && !matches!(self.mode, Mode::Chase | Mode::Shy);
@@ -1302,7 +1302,7 @@ impl Brain {
         self.last_chat = Instant::now();
     }
 
-    /// Lint knows your usual hours and notices when you're early or late.
+    /// Bugsy knows your usual hours and notices when you're early or late.
     fn greet_by_the_clock(&mut self, hour: u32, minute: u32) {
         let p = self.profile_copy();
         if !p.knows_your_hours() {
@@ -1415,7 +1415,7 @@ impl Brain {
             while let Ok(e) = self.rx.try_recv() {
                 self.handle(e);
             }
-            // If the mouse button was let go somewhere we didn't hear about, drop Lint.
+            // If the mouse button was let go somewhere we didn't hear about, drop Bugsy.
             if self.grab.is_some() && platform::left_button_down() == Some(false) {
                 self.release();
             }
@@ -1433,12 +1433,18 @@ impl Brain {
                     if now >= at {
                         self.hello_at = None;
                         let hour = Local::now().hour();
-                        let owl = self.with_profile(|p| p.is_night_owl());
-                        self.say(if (hour >= 22 || hour < 5) && owl {
-                            Say::NightOwl
+                        let (owl, named) = self.with_profile(|p| (p.is_night_owl(), p.named));
+                        if !named {
+                            // A brand-new moth asks for a name. Shown even in Quiet mode.
+                            let p = self.profile_copy();
+                            self.bubble_for(quips::name_me(&p), "say", 9.0);
                         } else {
-                            Say::Hello
-                        });
+                            self.say(if (hour >= 22 || hour < 5) && owl {
+                                Say::NightOwl
+                            } else {
+                                Say::Hello
+                            });
+                        }
                     }
                 }
                 self.update_cursor_passthrough();

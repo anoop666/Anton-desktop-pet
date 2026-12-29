@@ -1,4 +1,4 @@
-// Lint's profile card: traits, what it learned, and its diary.
+// Bugsy's profile card: traits, what it learned, and its diary.
 const invoke = window.__TAURI__.core.invoke;
 
 const TRAITS = [
@@ -17,6 +17,8 @@ function render(card) {
   document.querySelectorAll(".pn").forEach((el) => (el.textContent = p.name));
   document.title = `${p.name}'s card`;
   if (!editingName) $("name").value = p.name;
+  $("welcome").hidden = p.named;
+  $("keepbtn").textContent = `Keep the name ${p.name}`;
   $("title").textContent = card.title;
   $("level").textContent = card.level;
   const pct = Math.min(100, Math.round((card.xp_into_level / card.xp_for_next) * 100));
@@ -48,9 +50,9 @@ function render(card) {
 
   const h = p.habits;
   const hours = (h.minutes_together / 60).toFixed(1);
-  const rhythm = h.night_owl > 25 ? "You're a night owl, and Lint is turning into one too."
-    : h.night_owl < -25 ? "You're an early bird. Lint now gets sleepy late at night."
-    : "Lint hasn't worked out your sleep schedule yet.";
+  const rhythm = h.night_owl > 25 ? `You're a night owl, and ${p.name} is turning into one too.`
+    : h.night_owl < -25 ? `You're an early bird. ${p.name} now gets sleepy late at night.`
+    : `${p.name} hasn't worked out your sleep schedule yet.`;
   const clock = (h) => {
     const d = new Date();
     d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
@@ -130,6 +132,21 @@ async function refreshStats() {
   $("extra").textContent = parts.join(" \u00b7 ");
 }
 
+async function nameIt(name) {
+  await invoke("rename", { name });
+  refresh();
+}
+$("namebtn").addEventListener("click", () => nameIt($("newname").value));
+$("newname").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") nameIt(e.target.value);
+});
+$("keepbtn").addEventListener("click", () => nameIt($("name").value));
+window.__TAURI__.event.listen("focus-name", () => {
+  const field = $("welcome").hidden ? $("name") : $("newname");
+  field.focus();
+  field.select();
+});
+
 $("name").addEventListener("focus", () => (editingName = true));
 $("name").addEventListener("blur", async () => {
   editingName = false;
@@ -145,7 +162,9 @@ $("fail").addEventListener("click", () => invoke("pretend_build", { passed: fals
 
 $("breaks").addEventListener("change", (e) => invoke("set_break_minutes", { minutes: Number(e.target.value) }));
 
-refresh();
+refresh().then(() => {
+  if (!$("welcome").hidden) $("newname").focus();
+});
 refreshStats();
 setInterval(refresh, 5000);
 setInterval(refreshStats, 2000);

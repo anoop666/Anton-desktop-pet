@@ -1,4 +1,4 @@
-"""Regenerates src/index.html, src/lint-happy.svg and docs/lint.svg from moth.py.
+"""Regenerates src/index.html, src/bugsy-happy.svg and docs/bugsy.svg from moth.py.
 
 Run from the repo root:  python3 tools/build_front.py .
 """
@@ -16,7 +16,7 @@ html = f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Lint</title>
+<title>Bugsy</title>
 <link rel="stylesheet" href="pet.css" />
 <style>
 {eyes_css}
@@ -37,6 +37,6 @@ html = f'''<!doctype html>
 </html>
 '''
 open(os.path.join(src, "index.html"), "w").write(html)
-# A static happy Lint for the card window and README.
-open(os.path.join(src, "lint-happy.svg"), "w").write(svg("happy","grin",("scarf",),static=True,fx=False))
-open(os.path.join(root, "docs", "lint.svg"), "w").write(svg("open","smile",(),static=True,fx=False))
+# A static happy Bugsy for the card window and README.
+open(os.path.join(src, "bugsy-happy.svg"), "w").write(svg("happy","grin",("scarf",),static=True,fx=False))
+open(os.path.join(root, "docs", "bugsy.svg"), "w").write(svg("open","smile",(),static=True,fx=False))

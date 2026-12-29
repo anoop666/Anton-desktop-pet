@@ -1,5 +1,5 @@
-//! Lint's personality: traits that start a little random and slowly drift
-//! based on how the user treats Lint and how the user works.
+//! Bugsy's personality: traits that start a little random and slowly drift
+//! based on how the user treats Bugsy and how the user works.
 //!
 //! Only counts and moods are stored. Nothing about what the user types,
 //! which apps they use or what is on their screen is ever recorded.
@@ -53,15 +53,15 @@ impl Dice {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Traits {
-    /// Homebody (0) to explorer (100): how much Lint wanders and chases the cursor.
+    /// Homebody (0) to explorer (100): how much Bugsy wanders and chases the cursor.
     pub curiosity: f32,
-    /// Go-getter (0) to couch potato (100): how much Lint naps and sits around.
+    /// Go-getter (0) to couch potato (100): how much Bugsy naps and sits around.
     pub laziness: f32,
     /// Chill (0) to drama queen (100): how big the reactions are.
     pub drama: f32,
-    /// Scaredy-moth (0) to daredevil (100): how Lint feels about being thrown.
+    /// Scaredy-moth (0) to daredevil (100): how Bugsy feels about being thrown.
     pub courage: f32,
-    /// Aloof (0) to clingy (100): how attached Lint is to you.
+    /// Aloof (0) to clingy (100): how attached Bugsy is to you.
     pub affection: f32,
 }
 
@@ -116,7 +116,7 @@ impl Traits {
         };
         *v = (*v + delta).clamp(0.0, 100.0);
     }
-    /// The trait that is furthest from "average", which is what gives Lint its flavour.
+    /// The trait that is furthest from "average", which is what gives Bugsy its flavour.
     pub fn loudest(&self) -> Trait {
         let all = [
             (Trait::Curiosity, self.curiosity),
@@ -132,7 +132,7 @@ impl Traits {
     }
 }
 
-/// What Lint has noticed about how you work. Counts only.
+/// What Bugsy has noticed about how you work. Counts only.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Habits {
@@ -146,7 +146,7 @@ pub struct Habits {
     pub times_petted: u32,
     pub minutes_together: u32,
     pub best_throw: f32,
-    /// One-off things Lint has already written about, so it doesn't repeat itself.
+    /// One-off things Bugsy has already written about, so it doesn't repeat itself.
     pub milestones: Vec<String>,
     /// Your usual start and finish times, as hours of the day (9.5 is 9:30).
     pub start_hour_avg: f32,
@@ -179,11 +179,13 @@ pub struct Profile {
     pub habits: Habits,
     pub diary: Vec<DiaryEntry>,
     pub quiet: bool,
-    /// Local date (YYYY-MM-DD) Lint last saw you, for the daily diary entry.
+    /// Local date (YYYY-MM-DD) Bugsy last saw you, for the daily diary entry.
     pub last_day: String,
     pub days_seen: u32,
     /// Remind you to take a break after this many minutes of work. 0 turns it off.
     pub break_minutes: u32,
+    /// False until you've picked a name (or chosen to keep the default one).
+    pub named: bool,
 }
 
 impl Default for Profile {
@@ -191,6 +193,8 @@ impl Default for Profile {
         Profile::hatch()
     }
 }
+
+pub const DEFAULT_NAME: &str = "Bugsy";
 
 pub const TITLES: [&str; 9] = [
     "Dust Speck",
@@ -214,7 +218,7 @@ impl Profile {
         let mut d = Dice::new();
         Profile {
             version: 1,
-            name: "Lint".into(),
+            name: DEFAULT_NAME.into(),
             born: now_secs(),
             xp: 0,
             traits: Traits::hatch(&mut d),
@@ -229,6 +233,7 @@ impl Profile {
             last_day: String::new(),
             days_seen: 0,
             break_minutes: 50,
+            named: false,
         }
     }
 
@@ -264,7 +269,7 @@ impl Profile {
         TITLES[i]
     }
 
-    /// Accessories unlock as Lint grows up.
+    /// Accessories unlock as Bugsy grows up.
     pub fn accessories(&self) -> Vec<&'static str> {
         let l = self.level();
         let mut a = Vec::new();
@@ -283,18 +288,46 @@ impl Profile {
         a
     }
 
-    /// Lint gets a little bigger with each stage of life.
+    /// Bugsy gets a little bigger with each stage of life.
     pub fn stage_scale(&self) -> f32 {
         let l = self.level().min(9) as f32;
         0.82 + 0.035 * (l - 1.0)
     }
 
-    /// Adds XP and returns the new level if Lint levelled up.
+    /// Adds XP and returns the new level if Bugsy levelled up.
     pub fn add_xp(&mut self, amount: u32) -> Option<u32> {
         let before = self.level();
         self.xp = self.xp.saturating_add(amount);
         let after = self.level();
         (after > before).then_some(after)
+    }
+
+    /// Gives Bugsy a new name. Returns the name actually used.
+    pub fn rename(&mut self, wanted: &str) -> String {
+        let clean: String = wanted
+            .trim()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(24)
+            .collect();
+        let name = if clean.is_empty() {
+            DEFAULT_NAME.to_string()
+        } else {
+            clean
+        };
+        if !self.named {
+            self.write_diary(format!(
+                "The human named me {name}. It suits me. I will be answering to nothing else."
+            ));
+        } else if self.name != name {
+            let old = std::mem::replace(&mut self.name, name.clone());
+            self.write_diary(format!(
+                "The human now calls me {name}. I used to be {old}. I like it."
+            ));
+        }
+        self.name = name.clone();
+        self.named = true;
+        name
     }
 
     pub fn write_diary(&mut self, text: impl Into<String>) {
@@ -308,7 +341,7 @@ impl Profile {
         }
     }
 
-    // ---- Things Lint learns from -------------------------------------------------
+    // ---- Things Bugsy learns from -------------------------------------------------
 
     pub fn on_petted(&mut self, count_for_xp: bool) -> Option<u32> {
         self.habits.times_petted += 1;
@@ -406,12 +439,12 @@ impl Profile {
         }
     }
 
-    /// Lint knows your hours once it has seen a few days.
+    /// Bugsy knows your hours once it has seen a few days.
     pub fn knows_your_hours(&self) -> bool {
         self.habits.hours_days >= 3
     }
 
-    /// The hour of the day you're usually busiest, once Lint has seen enough.
+    /// The hour of the day you're usually busiest, once Bugsy has seen enough.
     pub fn busiest_hour(&self) -> Option<u32> {
         let m = &self.habits.hour_minutes;
         if m.iter().sum::<u32>() < 120 {
@@ -423,7 +456,7 @@ impl Profile {
             .map(|(i, _)| i as u32)
     }
 
-    /// Is Lint still shy around you? Every Lint starts out shy.
+    /// Is Bugsy still shy around you? Every Bugsy starts out shy.
     pub fn is_shy(&self) -> bool {
         self.traits.affection < 25.0
     }
@@ -495,6 +528,17 @@ mod tests {
         assert!((p.habits.start_hour_avg - 9.0).abs() < 0.01);
         assert!((p.habits.end_hour_avg - 18.5).abs() < 0.01);
         assert!(p.is_shy() || p.traits.affection >= 25.0);
+    }
+
+    #[test]
+    fn renaming() {
+        let mut p = Profile::hatch();
+        assert_eq!(p.name, "Bugsy");
+        assert!(!p.named);
+        assert_eq!(p.rename("  Sir Flaps-a-Lot  "), "Sir Flaps-a-Lot");
+        assert!(p.named);
+        assert_eq!(p.rename(""), "Bugsy");
+        assert_eq!(p.rename(&"x".repeat(60)).len(), 24);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-// Draws whatever Lint's brain (in Rust) says Lint is doing.
+// Draws whatever Bugsy's brain (in Rust) says Bugsy is doing.
 const tauri = window.__TAURI__;
 const invoke = tauri.core.invoke;
 

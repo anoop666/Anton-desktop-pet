@@ -1,8 +1,8 @@
-//! What Lint can sense about the computer. All of it is coarse: how busy the
+//! What Bugsy can sense about the computer. All of it is coarse: how busy the
 //! CPU, memory, disk and network are, the battery level, how long since the
 //! last keyboard or mouse input (not what it was), whether a full-screen app
 //! is showing, whether a compiler is running (process names only), and where
-//! other windows' top edges are so Lint can climb onto them.
+//! other windows' top edges are so Bugsy can climb onto them.
 
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
@@ -107,7 +107,7 @@ pub fn start() -> Arc<Mutex<Snapshot>> {
             });
             let secs = TICK.as_secs().max(1);
 
-            // Scanning processes and disks is the most expensive thing Lint does, so not often.
+            // Scanning processes and disks is the most expensive thing Bugsy does, so not often.
             if tick % 5 == 0 {
                 sys.refresh_processes_specifics(
                     ProcessesToUpdate::All,
@@ -158,7 +158,7 @@ pub fn start() -> Arc<Mutex<Snapshot>> {
     out
 }
 
-/// A window Lint could climb onto. Coordinates are physical pixels.
+/// A window Bugsy could climb onto. Coordinates are physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ledge {
     pub id: isize,
@@ -401,7 +401,7 @@ pub fn bytes(n: u64) -> String {
     }
 }
 
-/// The multi-line read-out Lint shows when you hover over it.
+/// The multi-line read-out Bugsy shows when you hover over it.
 pub fn report(s: &Snapshot) -> String {
     let gb = |b: u64| b as f64 / (1024.0 * 1024.0 * 1024.0);
     let mut lines = vec![
