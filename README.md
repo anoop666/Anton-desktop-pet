@@ -110,14 +110,11 @@ npm run build    # make the installer in src-tauri/target/release/bundle/nsis
 
 ### Releasing a new version
 
-Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a tag:
+Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` and push. Then on GitHub open **Actions > Release > Run workflow** (or push a tag like `v0.2.0`).
 
-```bash
-git tag v0.2.0
-git push origin v0.2.0
-```
+GitHub Actions builds the Windows installer and attaches it to a draft release. Check it on the Releases page, then press **Publish release**.
 
-GitHub Actions builds the Windows installer and attaches it to a draft release. Check it, then press **Publish release**.
+Every push to `main` also builds the installer, which you can download from that run's page under **Artifacts** for testing.
 
 ## License
 
