@@ -97,8 +97,8 @@
     "eyes": {
       "parent": "head",
       "at": [
-        60,
-        37
+        62,
+        48.5
       ],
       "anchor": [
         0.5,
@@ -120,8 +120,8 @@
     "mouth": {
       "parent": "head",
       "at": [
-        60,
-        48
+        62,
+        55.3
       ],
       "anchor": [
         0.5,
@@ -158,7 +158,7 @@
           "parent": "head",
           "at": [
             60,
-            22
+            29
           ],
           "anchor": [
             0.5,
@@ -170,8 +170,8 @@
           "file": "accessories/glasses.png",
           "parent": "head",
           "at": [
-            60,
-            37
+            62,
+            48.5
           ],
           "anchor": [
             0.5,
