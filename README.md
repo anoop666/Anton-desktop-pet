@@ -120,7 +120,7 @@ No release yet, or want the very latest? Every push to `main` builds an installe
 
 ## Privacy
 
-Bugsy never connects to the internet. It knows how busy your CPU, memory, disk and network are, your battery level, how long since you last touched the keyboard or mouse (not what you typed or clicked), whether a full-screen app is showing, the names of running compiler processes, and the positions of open windows so it can climb them (never their titles or contents). It saves its personality, level and diary to `%APPDATA%\io.github.anoop666.bugsy\bugsy.json`. Delete that file to hatch a brand-new Bugsy.
+Bugsy never connects to the internet. It knows how busy your CPU, memory, disk and network are, your battery level, how long since you last touched the keyboard or mouse (not what you typed or clicked), whether a full-screen app is showing, the names of running compiler processes, and the positions of open windows so it can climb them (never their titles or contents). It saves its personality, level and diary to `%APPDATA%\io.github.anoop666.bugsy\bugsy.json`. Delete that file to hatch a brand-new Bugsy. If Bugsy ever goes missing, pick **Come back now** in the tray menu; `bugsy-log.txt` in the same folder notes when and why it hid (positions only).
 
 ## Build it yourself
 

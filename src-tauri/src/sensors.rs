@@ -28,9 +28,11 @@ pub struct Snapshot {
     /// Seconds since the user last touched the keyboard or mouse.
     #[serde(skip)]
     pub idle_secs: u64,
-    /// A full-screen game, video or presentation is showing.
+    /// A full-screen game, video or presentation is showing, and on which
+    /// monitor: [left, top, right, bottom] in physical pixels. A rect that
+    /// covers everything means "all monitors" (a presentation, a D3D game).
     #[serde(skip)]
-    pub fullscreen: bool,
+    pub fullscreen: Option<[f64; 4]>,
     /// A compiler or build tool is running right now.
     #[serde(skip)]
     pub building: bool,
@@ -196,6 +198,9 @@ pub mod platform {
     use windows_sys::Win32::Graphics::Dwm::{
         DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
     };
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL,
+    };
     use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
     use windows_sys::Win32::System::SystemInformation::GetTickCount;
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
@@ -203,12 +208,12 @@ pub mod platform {
         GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON,
     };
     use windows_sys::Win32::UI::Shell::{
-        SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
-        QUNS_RUNNING_D3D_FULL_SCREEN,
+        SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetWindowLongW, GetWindowTextLengthW, GetWindowThreadProcessId,
-        IsIconic, IsWindow, IsWindowVisible, IsZoomed, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+        EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowTextLengthW,
+        GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, GWL_EXSTYLE,
+        WS_EX_TOOLWINDOW,
     };
 
     pub fn idle_secs() -> u64 {
@@ -226,15 +231,43 @@ pub mod platform {
         }
     }
 
-    pub fn fullscreen_app_showing() -> bool {
+    /// Is a game, video or presentation filling a screen?
+    ///
+    /// Windows' own "busy" state is not used on purpose: it is also reported
+    /// while Do not disturb or Focus is on, which hid Bugsy for good.
+    pub fn fullscreen_app_showing() -> Option<[f64; 4]> {
         let mut state = 0;
         // SAFETY: we pass a valid pointer to a QUERY_USER_NOTIFICATION_STATE.
+        let everywhere = unsafe { SHQueryUserNotificationState(&mut state) } == 0
+            && matches!(state, QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE);
+        if everywhere {
+            return Some([f64::MIN, f64::MIN, f64::MAX, f64::MAX]);
+        }
+        foreground_fills_its_monitor()
+    }
+
+    /// The monitor rect, if the window in front fills that whole monitor.
+    fn foreground_fills_its_monitor() -> Option<[f64; 4]> {
+        // SAFETY: read-only queries on the foreground window handle.
         unsafe {
-            SHQueryUserNotificationState(&mut state) == 0
-                && matches!(
-                    state,
-                    QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE
-                )
+            let hwnd = GetForegroundWindow();
+            if hwnd.is_null() || !usable(hwnd) {
+                return None;
+            }
+            let r = frame(hwnd)?;
+            let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
+            if mon.is_null() {
+                return None;
+            }
+            let mut mi: MONITORINFO = std::mem::zeroed();
+            mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+            if GetMonitorInfoW(mon, &mut mi) == 0 {
+                return None;
+            }
+            let m = mi.rcMonitor;
+            let fills =
+                r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
+            fills.then_some([m.left as f64, m.top as f64, m.right as f64, m.bottom as f64])
         }
     }
 
@@ -366,8 +399,8 @@ pub mod platform {
     pub fn idle_secs() -> u64 {
         0
     }
-    pub fn fullscreen_app_showing() -> bool {
-        false
+    pub fn fullscreen_app_showing() -> Option<[f64; 4]> {
+        None
     }
     pub fn left_button_down() -> Option<bool> {
         None

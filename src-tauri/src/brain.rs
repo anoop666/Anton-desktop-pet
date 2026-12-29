@@ -157,6 +157,8 @@ pub struct Brain {
     mode_until: Instant,
     sleep_kind: SleepKind,
     hide_until: Option<Instant>,
+    /// Set by "Come back now": stay visible until the full-screen state changes.
+    stay_visible_while: Option<bool>,
 
     x: f64,
     y: f64,
@@ -238,6 +240,7 @@ impl Brain {
             mode_until: now + Duration::from_secs(2),
             sleep_kind: SleepKind::Idle,
             hide_until: None,
+            stay_visible_while: None,
             x: 0.0,
             y: 0.0,
             vx: 0.0,
@@ -363,23 +366,88 @@ impl Brain {
     }
 
     fn refresh_area(&mut self, at: (f64, f64)) {
-        if let Ok(Some(m)) = self.app.monitor_from_point(at.0, at.1) {
+        // If the point is on no monitor at all (unplugged screen, odd layout), use the main one.
+        let monitor = match self.app.monitor_from_point(at.0, at.1) {
+            Ok(Some(m)) => Some(m),
+            _ => self.win.primary_monitor().ok().flatten(),
+        };
+        if let Some(m) = monitor {
             let wa = m.work_area();
+            let (pos, size) = if wa.size.width > 0 && wa.size.height > 0 {
+                (wa.position, wa.size)
+            } else {
+                (*m.position(), *m.size())
+            };
             self.area = Area {
-                x: wa.position.x as f64,
-                y: wa.position.y as f64,
-                w: wa.size.width as f64,
-                h: wa.size.height as f64,
+                x: pos.x as f64,
+                y: pos.y as f64,
+                w: size.width as f64,
+                h: size.height as f64,
             };
         }
         if let Ok(size) = self.win.outer_size() {
-            self.ww = size.width as f64;
-            self.wh = size.height as f64;
+            if size.width > 0 && size.height > 0 {
+                self.ww = size.width as f64;
+                self.wh = size.height as f64;
+            }
         }
         if let Ok(f) = self.win.scale_factor() {
             self.dpi = f;
         }
         self.last_area_check = Instant::now();
+    }
+
+    /// True if Bugsy's feet are somewhere on the current monitor's work area.
+    fn on_screen(&self) -> bool {
+        let c = self.center();
+        let feet = self.y + self.wh;
+        c >= self.area.x
+            && c <= self.area.x + self.area.w
+            && feet >= self.area.y
+            && feet <= self.area.y + self.area.h + 4.0
+    }
+
+    /// Put Bugsy back on the main monitor's taskbar, visible and on top.
+    fn rescue(&mut self) {
+        let start = self.win.primary_monitor().ok().flatten().map(|m| {
+            let wa = m.work_area();
+            (
+                wa.position.x as f64 + wa.size.width as f64 * 0.75,
+                wa.position.y as f64 + wa.size.height as f64 - 10.0,
+            )
+        });
+        self.refresh_area(start.unwrap_or((100.0, 100.0)));
+        self.surface = Surface::Taskbar;
+        self.climb = None;
+        self.x = self.area.x + self.area.w * 0.75 - self.ww / 2.0;
+        self.y = self.taskbar_ground();
+        self.placed = (i32::MIN, i32::MIN);
+        self.place_window();
+        let _ = self.win.show();
+        let _ = self.win.set_always_on_top(true);
+        self.log(&format!(
+            "rescued to x={:.0} y={:.0} area=({:.0},{:.0} {:.0}x{:.0}) window={:.0}x{:.0} dpi={:.2}",
+            self.x, self.y, self.area.x, self.area.y, self.area.w, self.area.h, self.ww, self.wh, self.dpi
+        ));
+    }
+
+    /// A small local log for when something looks wrong. Positions and modes only.
+    fn log(&self, msg: &str) {
+        use std::io::Write;
+        let path = self.save_path.with_file_name("bugsy-log.txt");
+        if std::fs::metadata(&path)
+            .map(|m| m.len() > 64 * 1024)
+            .unwrap_or(false)
+        {
+            let _ = std::fs::remove_file(&path);
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+        {
+            let _ = writeln!(f, "{} {msg}", Local::now().format("%Y-%m-%d %H:%M:%S"));
+        }
     }
 
     fn place_window(&mut self) {
@@ -1088,13 +1156,21 @@ impl Brain {
                     self.bubble = None;
                     self.climb = None;
                     self.mode = Mode::Hidden;
+                    self.stay_visible_while = None;
                     self.hide_until = Some(Instant::now() + Duration::from_secs(secs));
+                    self.log("hidden from the tray menu");
                 }
             }
             Event::ShowNow => {
-                if self.mode == Mode::Hidden {
-                    self.unhide();
+                // Always works: back on screen, visible, and not auto-hidden again
+                // until a full-screen app actually starts or stops.
+                let snap = self.snapshot();
+                self.stay_visible_while = Some(self.fullscreen_here(&snap));
+                self.rescue();
+                if self.mode == Mode::Hidden || self.mode.airborne() {
+                    self.set_mode(Mode::Idle, 2.0);
                 }
+                self.bubble_for("I'm here! I'm here.".to_string(), "say", 4.0);
             }
             Event::Ready | Event::ProfileChanged => self.force_emit = true,
         }
@@ -1185,23 +1261,50 @@ impl Brain {
     }
 
     fn unhide(&mut self) {
-        let _ = self.win.show();
         self.hide_until = None;
         self.surface = Surface::Taskbar;
         self.y = self.taskbar_ground();
+        if !self.on_screen() {
+            self.rescue();
+        } else {
+            self.place_window();
+            let _ = self.win.show();
+        }
         self.set_mode(Mode::Idle, 2.0);
     }
 
+    /// Is a full-screen app covering the monitor Bugsy is on?
+    fn fullscreen_here(&self, snap: &Snapshot) -> bool {
+        match snap.fullscreen {
+            Some(r) => {
+                let c = self.center();
+                let feet = self.y + self.wh - 10.0;
+                c >= r[0] && c <= r[2] && feet >= r[1] && feet <= r[3]
+            }
+            None => false,
+        }
+    }
+
     fn handle_hiding(&mut self, snap: &Snapshot) {
-        if snap.fullscreen && self.grab.is_none() && self.mode != Mode::Hidden {
+        let fs = self.fullscreen_here(snap);
+        // "Come back now" wins until the full-screen state changes.
+        if let Some(was) = self.stay_visible_while {
+            if fs == was {
+                return;
+            }
+            self.stay_visible_while = None;
+        }
+        if fs && self.grab.is_none() && self.mode != Mode::Hidden {
             let _ = self.win.hide();
             self.bubble = None;
             self.climb = None;
             self.mode = Mode::Hidden;
-        } else if self.mode == Mode::Hidden && !snap.fullscreen {
+            self.log("hid for a full-screen app");
+        } else if self.mode == Mode::Hidden && !fs {
             let asked_to_hide = self.hide_until.map_or(false, |t| Instant::now() < t);
             if !asked_to_hide {
                 self.unhide();
+                self.log("back after full screen or a timed hide");
                 self.maybe_say(Say::Back, 0.5);
             }
         }
@@ -1402,6 +1505,10 @@ impl Brain {
         let _ = self.win.set_ignore_cursor_events(true);
         self.ignoring_cursor = true;
         let _ = self.win.show();
+        self.log(&format!(
+            "started at x={:.0} y={:.0} area=({:.0},{:.0} {:.0}x{:.0}) window={:.0}x{:.0} dpi={:.2}",
+            self.x, self.y, self.area.x, self.area.y, self.area.w, self.area.h, self.ww, self.wh, self.dpi
+        ));
         self.daily_entry();
         self.with_profile(|p| p.born = if p.born == 0 { now_secs() } else { p.born });
 
@@ -1428,6 +1535,9 @@ impl Brain {
                 {
                     let c = (self.center(), self.y + self.wh / 2.0);
                     self.refresh_area(c);
+                    if !self.on_screen() {
+                        self.rescue();
+                    }
                 }
                 if let Some(at) = self.hello_at {
                     if now >= at {
