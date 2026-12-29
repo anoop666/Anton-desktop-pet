@@ -22,7 +22,7 @@ It chases your cursor, climbs your windows, keeps an eye on your PC and faints w
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><img src="docs/poses.png" width="720" alt="Ten of Anton's moods and outfits: happy, scarf, sleepy, headlamp, starry-eyed, fainted, glasses, dizzy, hard hat and crown"></p>
+<p align="center"><img src="docs/poses.png" width="720" alt="Ten of Anton's looks: happy, rainy with an umbrella, cold in a beanie, sunny in sunglasses, holding the focus timer, holding a screenshot, Christmas, Diwali, New Year and fully grown"></p>
 
 ---
 
@@ -37,6 +37,7 @@ Everything is free: no accounts, no subscriptions, no paid services.
 1. Open the [Releases page](https://github.com/anoop666/Anton-desktop-pet/releases) and download the newest `Anton_x.y.z_x64-setup.exe`. For a test build, open the newest run on the [Build page](https://github.com/anoop666/Anton-desktop-pet/actions/workflows/build.yml) and download the installer under **Artifacts** (you need to be signed in to GitHub).
 2. Run it. It installs for your user only, with no admin rights.
 3. Windows may show a blue "Windows protected your PC" screen, because the installer isn't code-signed. Click **More info**, then **Run anyway**.
+4. If you had the older "Bugsy the Moth" installed, quit it from its tray icon and uninstall it in Settings > Apps first. Anton keeps your moth's name, level and diary.
 
 ## What Anton does
 
@@ -44,40 +45,44 @@ Everything is free: no accounts, no subscriptions, no paid services.
 - **Walks, naps, grooms and wanders**, and chases your cursor, because the cursor is the brightest thing on the screen.
 - **Climbs your windows.** Brave, curious moths flutter up the side of a window and sit on top. Move the window and Anton rides along. Close it and Anton falls off, loudly.
 - **Pick it up and throw it.** It bounces off the screen edges and lands on the taskbar, or on a window.
-- **Click to pet**, double-click for its card, right-click to tuck it in.
+- **Click to pet**, double-click to open Anton's den, right-click for its menu and your quick launcher.
+- **Dances when music plays**, and brings a friend along to play if you like.
 - **Hides during full-screen games, videos and presentations**, then comes back. For calls, the tray menu has "Hide for 30 minutes".
 - **Clicks pass straight through** everywhere except Anton itself.
+- **Starts with Windows**, on by default. Turn it off in the tray menu or in Settings.
 
-**Keeping an eye on things**
-- **PC check-up:** hover over Anton for a second for CPU, RAM, disk, network, battery and uptime, with a comment.
-- **Tired when your CPU is hot**, hungry when your battery is low, fed when you plug in.
-- **Break reminders:** after 50 minutes of work Anton holds up a "BREAK?" sign. You can change the time or turn it off.
+**Helping you work**
+- **Focus timer:** Anton holds a little tomato timer, keeps quiet while you work, and cheers with confetti when the session ends. Then it times your break.
+- **The Keeper:** keep notes and any files on your PC, each with an optional reminder that Anton delivers at the right time. Not Windows Sticky Notes: it's Anton's own vault.
+- **Screenshot helper:** press Ctrl+Alt+S, snip any part of the screen, and Anton holds up the picture and keeps it in the Keeper, ready to copy or save.
+- **Clipboard history:** off by default. When on, it remembers your last 30 copies in memory only, skips anything that looks like a password, and has a Clear all button.
+- **Meeting countdown:** add a calendar link or .ics file and Anton warns you before each meeting.
+- **Daily summary:** time at the keyboard, focus sessions, best typing speed, builds, commits and breaks, at the end of your day or when you ask.
+- **Nudges** to take a break, drink water and fix your posture, each with its own timing or off.
+- **Quick launcher:** favourite apps and folders on Anton's right-click menu.
+- **Keyboard shortcuts** from anywhere: Ctrl+Alt+A calls Anton to your pointer, F starts the focus timer, K opens the Keeper, S takes a screenshot, W asks the weather, H hides or brings Anton back.
+
+**Weather and seasons**
+- **Weather** from the free Open-Meteo service for a city you choose. Anton announces it in a speech bubble, dresses for it (umbrella, beanie, sunglasses), and acts it out: shivering, fanning itself, dodging raindrops, leaning into the wind. Ask any time from the tray, the right-click menu or Ctrl+Alt+W.
+- **Seasonal outfits** for New Year, Christmas, Diwali, Eid, Onam and Holi.
 
 **For developers**
 - **Supervises builds:** a hard hat while a compiler runs (rustc, MSBuild, cl, javac, gcc, clang and more).
 - **Celebrates passing builds and faints at failing ones**, if you tell it how the build went (see below).
+- **Git watcher:** pick your repositories and Anton cheers each new commit and nudges you about changes left uncommitted for over an hour.
+- **Typing speed:** Anton is impressed when you type fast and shows your words per minute. Key presses are counted, never recorded.
+- **PC check-up:** hover over Anton for a second for CPU, RAM, disk, network, battery and uptime, with a comment.
+
+**"Hey Anton" voice commands**
+- Off until you turn it on in Settings. It uses Windows' own offline speech recognition, listens only for a fixed list of phrases, and shows a red "Listening" light under Anton while the microphone is on.
+- Ask "Hey Anton, what's the weather?", "what are my next meetings?", "start focus", "open the Keeper", "take a screenshot", "how was my day?" and more. Anton answers in a bubble and out loud with a voice installed in Windows.
+- "What notifications do I have?" answers with Anton's own reminders and meetings. Windows only lets apps from the Microsoft Store read your notifications, so Anton can't see them.
+
+**Anton's den**
+- One window for everything, in light or dark to match Windows: a home page with today's numbers, the weather, your next meetings and a PC check-up; the focus timer; the Keeper; Anton's personality and diary; and all the settings. A short walkthrough shows the basics the first time.
 
 **Avatars**
-- Anton the moth is the default. There's also a **modular avatar** drawn with PixiJS from separate images: body, arms, legs, 8 eyes, 6 mouths and 6 accessories, with all moods built from reusable animation sequences. Its art and settings are in [`src/assets/avatar/naruto/`](src/assets/avatar/naruto/). Switch with **Switch avatar** in the tray menu or the Avatar setting on the card.
-
-## Coming in the next build
-
-These are being built now and will be listed above once they're in a release:
-
-- Start with Windows, on by default
-- A focus timer Anton holds, cheering at the end of each session
-- Dancing when music is playing
-- Typing speed reactions and words per minute (key presses are counted, never recorded)
-- The Keeper: keep notes and files on your PC, with reminders Anton delivers
-- Keyboard shortcuts, including one that calls Anton to your cursor
-- A git watcher that cheers your commits and nudges about uncommitted work
-- Weather from Open-Meteo for a city you choose: outfits, announcements and dramatic gestures
-- Sound effects with a mute switch
-- Clipboard history (off by default) and a screenshot helper
-- A daily summary, water and posture nudges, and a countdown to your next meeting from a calendar link or file you add
-- A quick launcher on right-click, two avatars on screen together, seasonal outfits for New Year, Diwali, Eid, Onam and more, and a battery saver
-- "Hey Anton" voice commands, off by default and fully offline, with spoken answers
-- A redesigned card and settings, and a short first-run walkthrough
+- Anton the moth is the default. There's also a **modular avatar** drawn with PixiJS from separate images: body, arms, legs, eyes, mouths and accessories, with every mood built from reusable animation sequences. Its art and settings are in [`src/assets/avatar/naruto/`](src/assets/avatar/naruto/). Switch with **Switch avatar** in the tray menu or the Avatar setting in Settings.
 
 ## A personality that grows with you
 
@@ -109,7 +114,12 @@ cargo build && curl -X POST http://127.0.0.1:47823/build/pass || curl -X POST ht
 
 ## Privacy
 
-Anton doesn't connect to the internet. It knows how busy your CPU, memory, disk and network are, your battery level, how long since you last touched the keyboard or mouse (not what you typed or clicked), whether a full-screen app is showing, the names of running compiler processes, and where open windows are so it can climb them (never their titles or contents). Its personality, level and diary are saved in `%APPDATA%\io.github.anoop666.bugsy\`. Delete `bugsy.json` there to hatch a brand-new moth. If Anton ever goes missing, pick **Come back now** in the tray menu; `bugsy-log.txt` in the same folder notes when and why it hid.
+Everything Anton keeps stays on your PC, in `%APPDATA%\io.github.anoop666.bugsy\`: its personality, level and diary in `bugsy.json`, and the Keeper's notes and files in the `keeper` folder. Delete `bugsy.json` to hatch a brand-new moth. If Anton ever goes missing, pick **Come back now** in the tray menu; `bugsy-log.txt` notes when and why it hid.
+
+- **What it senses:** how busy your CPU, memory, disk and network are, your battery level, how long since you last touched the keyboard or mouse, how many keys you press (never which ones), whether sound is playing (not what), whether a full-screen app is showing, the names of running compiler processes, and where open windows are so it can climb them (never their titles or contents).
+- **When it goes online:** only for the weather, if you set a city (your city's name goes to Open-Meteo), and your calendar, if you add a link (Anton downloads it). Nothing else leaves your PC.
+- **Off until you turn them on:** voice commands, which run fully offline in Windows, and clipboard history, which is kept in memory only and gone when Anton quits.
+- **Git watcher:** runs `git` on this PC for the folders you pick. Nothing is uploaded.
 
 ## Build it yourself
 
@@ -125,7 +135,9 @@ npm run build    # make the installer in src-tauri/target/release/bundle/nsis
 - `src-tauri/src/personality.rs` holds the traits, levels, habits and diary.
 - `src-tauri/src/quips.rs` is everything Anton says.
 - `src-tauri/src/sensors.rs` reads CPU, memory, idle time, full-screen state and running compilers.
-- `src/` draws Anton: one SVG with every pose in CSS, plus the PixiJS modular avatar in `src/avatar/`.
+- `src-tauri/src/brain_extras.rs` holds the focus timer, weather moods, reminders, nudges, voice answers and the daily summary.
+- `src-tauri/src/keeper.rs`, `weather.rs`, `calendar.rs`, `gitwatch.rs`, `clip.rs`, `voice.rs`, `typing.rs` and `audio.rs` are the Keeper, weather, calendar, git watcher, clipboard and screenshots, voice commands, typing speed and music meter.
+- `src/` draws Anton: one SVG with every pose in CSS (made by `tools/moth.py` and `tools/build_front.py`), the PixiJS modular avatar in `src/avatar/`, sounds made by `tools/make_sounds.py`, and Anton's den in `card.html`.
 
 To release a new version, bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then open **Actions > Release > Run workflow**. GitHub builds the installer and attaches it to a draft release; check it, then press **Publish release**.
 

@@ -1,0 +1,21 @@
+{
+  "mood": "shiver",
+  "eyes": "wide",
+  "mouth": "wavy",
+  "pose": {
+    "arm_left": {
+      "rotation": 35
+    },
+    "arm_right": {
+      "rotation": -35
+    }
+  },
+  "play": [
+    {
+      "seq": "shake"
+    }
+  ],
+  "effects": [
+    "snow"
+  ]
+}

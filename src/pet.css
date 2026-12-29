@@ -1,4 +1,4 @@
-/* Bugsy's body language. Every pose is plain CSS on top of one SVG. */
+/* Anton's body language. Every pose is plain CSS on top of one SVG. */
 html, body {
   margin: 0;
   background: transparent;
@@ -243,3 +243,114 @@ html, body {
 
 /* Modular avatar canvas (PixiJS). Bigger than the pet box so spins aren't cut off. */
 .avatar-canvas { position: absolute; pointer-events: none; }
+
+/* Hats sit where the crown and headlamp would. */
+#moth.has-beanie .acc-crown, #moth.has-beanie .acc-headlamp,
+#moth.has-santahat .acc-crown, #moth.has-santahat .acc-headlamp,
+#moth.has-partyhat .acc-crown,
+#moth.has-hardhat .acc-beanie, #moth.has-hardhat .acc-santahat, #moth.has-hardhat .acc-partyhat { display: none !important; }
+/* Only one thing in the right hand at a time: the newest wins. */
+#moth.has-photo .acc-note, #moth.has-photo .acc-cup, #moth.has-note .acc-cup,
+#moth.has-sign .acc-umbrella, #moth.has-sign .acc-lantern, #moth.has-sign .acc-diya,
+#moth.has-photo .acc-lantern, #moth.has-note .acc-lantern, #moth.has-cup .acc-lantern,
+#moth.has-photo .acc-diya, #moth.has-note .acc-diya, #moth.has-cup .acc-diya,
+#moth.has-umbrella .acc-lantern, #moth.has-umbrella .acc-diya { display: none !important; }
+.timer-hand { transform-box: view-box; transform-origin: 24px 98px; animation: spin 6s linear infinite; }
+
+/* dance: music is playing */
+@keyframes dance { 0%, 100% { transform: translateY(0) rotate(-8deg); } 25% { transform: translateY(-8px) rotate(0); } 50% { transform: translateY(0) rotate(8deg); } 75% { transform: translateY(-8px) rotate(0); } }
+@keyframes floatNote { 0% { opacity: 0; transform: translate(0, 6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -22px); } }
+[data-mode="dance"] .whole { transform-origin: 60px 112px; animation: dance 0.5s ease-in-out infinite; }
+[data-mode="dance"] .wing-l { animation: flapL 0.25s linear infinite; }
+[data-mode="dance"] .wing-r { animation: flapR 0.25s linear infinite; }
+[data-mode="dance"] .l1, [data-mode="dance"] .l3 { animation: step 0.25s infinite; }
+[data-mode="dance"] .l2, [data-mode="dance"] .l4 { animation: step 0.25s infinite 0.12s; }
+[data-mode="dance"] .ant-l { animation: wiggleL 0.25s ease-in-out infinite; }
+[data-mode="dance"] .ant-r { animation: wiggleR 0.25s ease-in-out infinite; }
+[data-mode="dance"] .fx-notes { display: inline; }
+.note { fill: #8E6FD8; font-weight: 700; font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; animation: floatNote 1.8s infinite; opacity: 0; }
+.note.n2 { animation-delay: 0.6s; }
+.note.n3 { animation-delay: 1.2s; }
+
+/* shiver: cold out */
+@keyframes shiver { 0%, 100% { transform: translateX(-1.2px); } 50% { transform: translateX(1.2px); } }
+@keyframes snowfall { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(100px); } }
+[data-mode="shiver"] .whole { animation: shiver 0.09s linear infinite; }
+[data-mode="shiver"] .wing-l { transform: rotate(22deg) scale(0.8); }
+[data-mode="shiver"] .wing-r { transform: rotate(-22deg) scale(0.8); }
+[data-mode="shiver"] .ant-l { transform: rotate(-28deg); }
+[data-mode="shiver"] .ant-r { transform: rotate(28deg); }
+[data-mode="shiver"] .fx-snow { display: inline; }
+.flake { fill: #9FC9EE; animation: snowfall 3s linear infinite; opacity: 0; }
+.flake.f1 { animation-delay: 1s; }
+.flake.f2 { animation-delay: 2s; }
+
+/* fan: hot out, one wing working as a fan */
+@keyframes fanR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(34deg); } }
+[data-mode="fan"] .wing-r { animation: fanR 0.16s linear infinite; }
+[data-mode="fan"] .torso { animation: breathe 0.8s ease-in-out infinite; }
+[data-mode="fan"] .fx-sweat { display: inline; }
+[data-mode="fan"] .ant-l { transform: rotate(-26deg); }
+[data-mode="fan"] .ant-r { transform: rotate(26deg); }
+
+/* dodge: raindrops, hopping side to side */
+@keyframes dodge { 0%, 100% { transform: translate(-7px, 0); } 25% { transform: translate(0, -6px); } 50% { transform: translate(7px, 0); } 75% { transform: translate(0, -6px); } }
+@keyframes rainfall { 0% { opacity: 0; transform: translateY(0); } 10% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(110px); } }
+[data-mode="dodge"] .whole { animation: dodge 0.7s ease-in-out infinite; }
+[data-mode="dodge"] .leg { animation: step 0.2s infinite; }
+[data-mode="dodge"] .fx-rain { display: inline; }
+.rain { animation: rainfall 0.9s linear infinite; opacity: 0; }
+.rain.r1 { animation-delay: 0.3s; }
+.rain.r2 { animation-delay: 0.6s; }
+
+/* windy: leaning into it, antennas blown back */
+@keyframes lean { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(-15deg); } }
+@keyframes gust { 0% { opacity: 0; transform: translateX(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(-120px); } }
+[data-mode="windy"] .whole { transform-origin: 60px 116px; animation: lean 1.2s ease-in-out infinite; }
+[data-mode="windy"] .ant-l { transform: rotate(-55deg); }
+[data-mode="windy"] .ant-r { transform: rotate(-35deg); }
+[data-mode="windy"] .wing-l { animation: flapL 0.12s linear infinite; }
+[data-mode="windy"] .wing-r { animation: flapR 0.12s linear infinite; }
+[data-mode="windy"] .fx-wind { display: inline; }
+.gust { animation: gust 1.4s linear infinite; opacity: 0; }
+.gust.g2 { animation-delay: 0.45s; }
+.gust.g3 { animation-delay: 0.9s; }
+
+/* impressed: a little pop of surprise */
+@keyframes pop { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-9px) scale(1.06); } 60%, 100% { transform: translateY(0) scale(1); } }
+[data-mode="impressed"] .whole { transform-origin: 60px 116px; animation: pop 0.6s ease-out 1; }
+[data-mode="impressed"] .wing-l { animation: flapL 0.3s linear 3; }
+[data-mode="impressed"] .wing-r { animation: flapR 0.3s linear 3; }
+[data-mode="impressed"] .torso { animation: breathe 3.2s ease-in-out infinite 0.6s; }
+
+/* Battery saver: keep the moth, drop the extra motion. */
+body.saver .fx, body.saver .lamp-glow, body.saver .timer-hand { animation: none !important; }
+body.saver [data-mode="idle"] .wing-l, body.saver [data-mode="idle"] .wing-r,
+body.saver [data-mode="idle"] .torso, body.saver .eyes-open .eye { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .fx *, .lamp-glow, .timer-hand { animation: none !important; }
+}
+
+/* Bubbles for reminders and the day report */
+#bubble.remind { background: #FFF6D8; border-color: #8A6A1E; }
+#bubble.remind::after { background: #FFF6D8; border-color: #8A6A1E; }
+#bubble.summary { text-align: left; white-space: pre-line; max-width: 236px; font-weight: 600; }
+#bubble.summary::first-line { font-weight: 800; }
+
+/* Focus timer badge, the microphone light and the pet's friend */
+#badges { position: absolute; right: 2px; bottom: 4px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
+#timer-badge, #mic {
+  display: none; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 999px;
+  background: rgba(30, 27, 46, 0.82); color: #F6F3FB; font: 700 10.5px/1.4 "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+#timer-badge.on, #mic.on { display: inline-flex; }
+#timer-badge .ring { width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(#F5C451 var(--p, 0%), rgba(255, 255, 255, 0.18) 0); }
+#timer-badge.break .ring { background: conic-gradient(#8FD3A8 var(--p, 0%), rgba(255, 255, 255, 0.18) 0); }
+#mic .dot { width: 7px; height: 7px; border-radius: 50%; background: #FF5A6A; box-shadow: 0 0 0 0 rgba(255, 90, 106, 0.7); animation: micPulse 1.6s infinite; }
+@keyframes micPulse { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 106, 0.6); } 70% { box-shadow: 0 0 0 6px rgba(255, 90, 106, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 90, 106, 0); } }
+#friend { position: absolute; left: 6px; bottom: 0; width: 70px; height: 70px; transform-origin: 50% 100%; pointer-events: none; display: none; }
+#friend.on { display: block; }
+#friend svg { width: 70px; height: 70px; overflow: visible; }
+#friend .bounce { transform-box: view-box; transform-origin: 60px 116px; animation: friendPlay 2.6s ease-in-out infinite; }
+@keyframes friendPlay { 0%, 100% { transform: translate(0, 0) rotate(0); } 20% { transform: translate(6px, -10px) rotate(-8deg); } 40% { transform: translate(12px, 0) rotate(0); } 60% { transform: translate(6px, -6px) rotate(8deg); } 80% { transform: translate(0, 0) scaleX(-1); } }

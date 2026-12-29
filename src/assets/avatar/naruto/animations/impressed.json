@@ -1,0 +1,17 @@
+{
+  "mood": "impressed",
+  "eyes": "sparkle",
+  "mouth": "open",
+  "play": [
+    {
+      "seq": "pop",
+      "once": true
+    },
+    {
+      "seq": "breathe"
+    }
+  ],
+  "effects": [
+    "stars"
+  ]
+}

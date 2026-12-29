@@ -1,0 +1,16 @@
+{
+  "mood": "fan",
+  "eyes": "tired",
+  "mouth": "open",
+  "play": [
+    {
+      "seq": "fan_arm"
+    },
+    {
+      "seq": "pant"
+    }
+  ],
+  "effects": [
+    "sweat"
+  ]
+}

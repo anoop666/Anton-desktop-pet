@@ -1,4 +1,4 @@
-//! Everything Bugsy says. Bugsy is a small, round, overdramatic moth who is
+//! Everything Anton says. Anton is a small, round, overdramatic moth who is
 //! convinced that its great-great-grand-larva was the first actual bug ever
 //! found in a computer, and who therefore considers itself senior staff.
 
@@ -294,7 +294,7 @@ pub fn level_up(level: u32, title: &str) -> String {
     format!("I feel... fluffier. Level {level}: {title}!")
 }
 
-/// Diary entries are written in Bugsy's voice and explain what it learned.
+/// Diary entries are written in Anton's voice and explain what it learned.
 pub fn diary_for(event: &str, p: &Profile, dice: &mut Dice) -> String {
     let dramatic = p.traits.drama > 65.0;
     let options: &[&str] = match event {

@@ -1,0 +1,28 @@
+{
+  "mood": "dance",
+  "eyes": "happy",
+  "mouth": "grin",
+  "play": [
+    {
+      "seq": "dance_bounce"
+    },
+    {
+      "seq": "arm_wave",
+      "target": "arm_left",
+      "speed": 1.6
+    },
+    {
+      "seq": "arm_wave",
+      "target": "arm_right",
+      "phase": 0.5,
+      "speed": 1.6
+    },
+    {
+      "seq": "step",
+      "speed": 1.1
+    }
+  ],
+  "effects": [
+    "notes"
+  ]
+}

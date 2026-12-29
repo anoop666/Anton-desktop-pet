@@ -1,0 +1,23 @@
+{
+  "mood": "windy",
+  "eyes": "closed",
+  "mouth": "wavy",
+  "pose": {
+    "arm_left": {
+      "rotation": 40
+    }
+  },
+  "play": [
+    {
+      "seq": "lean"
+    },
+    {
+      "seq": "arm_swing",
+      "target": "arm_right",
+      "speed": 2
+    }
+  ],
+  "effects": [
+    "wind"
+  ]
+}

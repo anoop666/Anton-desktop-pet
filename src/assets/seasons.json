@@ -1,0 +1,12 @@
+{
+  "$comment": "Seasonal outfits. Fixed dates use 'every' (MM-DD to MM-DD). Festivals that move use 'dates' (YYYY-MM-DD), shown from one day before to one day after. Moving dates are approximate and can differ by a day where you live: edit them here if needed.",
+  "seasons": [
+    { "name": "New Year", "accessory": "partyhat", "every": ["12-31", "01-01"], "greeting": "Happy New Year! I'm wearing my best hat." },
+    { "name": "Christmas", "accessory": "santahat", "every": ["12-24", "12-26"], "greeting": "Merry Christmas! Ho ho... moth." },
+    { "name": "Diwali", "accessory": "diya", "dates": ["2026-11-08", "2027-10-29", "2028-10-17", "2029-11-05", "2030-10-26"], "greeting": "Happy Diwali! I brought my own little lamp. Finally, a light I'm allowed to have." },
+    { "name": "Eid al-Fitr", "accessory": "lantern", "dates": ["2026-03-20", "2027-03-10", "2028-02-27", "2029-02-14", "2030-02-04"], "greeting": "Eid Mubarak! Lantern ready." },
+    { "name": "Eid al-Adha", "accessory": "lantern", "dates": ["2026-05-27", "2027-05-16", "2028-05-05", "2029-04-24", "2030-04-13"], "greeting": "Eid Mubarak!" },
+    { "name": "Onam", "accessory": "garland", "dates": ["2026-08-26", "2027-09-12", "2028-08-31", "2029-08-20", "2030-09-08"], "greeting": "Happy Onam! I made you a pookalam. It's tiny. Like me." },
+    { "name": "Holi", "accessory": "colors", "dates": ["2026-03-04", "2027-03-22", "2028-03-11", "2029-03-01", "2030-03-20"], "greeting": "Happy Holi! I am now every colour." }
+  ]
+}

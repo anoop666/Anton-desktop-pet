@@ -1,5 +1,5 @@
-//! Bugsy's brain: decides what to do, moves the window around and talks to
-//! the web view that draws Bugsy. Runs on its own thread at 8 to 60 ticks a
+//! Anton's brain: decides what to do, moves the window around and talks to
+//! the web view that draws Anton. Runs on its own thread at 8 to 60 ticks a
 //! second, and sleeps longer when nothing is moving.
 
 use crate::personality::{now_secs, Dice, Profile};
@@ -13,6 +13,11 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, PhysicalPosition, WebviewWindow};
+
+#[path = "brain_extras.rs"]
+mod extras;
+pub use extras::{summary_text, Shared};
+use extras::{Extra, FocusView};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -35,6 +40,12 @@ pub enum Mode {
     Happy,
     Supervise,
     Hidden,
+    Dance,
+    Shiver,
+    Fan,
+    Dodge,
+    Windy,
+    Impressed,
 }
 
 impl Mode {
@@ -59,6 +70,12 @@ impl Mode {
             Mode::Happy => "happy",
             Mode::Supervise => "supervise",
             Mode::Hidden => "hidden",
+            Mode::Dance => "dance",
+            Mode::Shiver => "shiver",
+            Mode::Fan => "fan",
+            Mode::Dodge => "dodge",
+            Mode::Windy => "windy",
+            Mode::Impressed => "impressed",
         }
     }
     fn moving(self) -> bool {
@@ -71,10 +88,21 @@ impl Mode {
     fn casual(self) -> bool {
         matches!(
             self,
-            Mode::Walk | Mode::Idle | Mode::Groom | Mode::Chase | Mode::Shy | Mode::Happy
+            Mode::Walk
+                | Mode::Idle
+                | Mode::Groom
+                | Mode::Chase
+                | Mode::Shy
+                | Mode::Happy
+                | Mode::Dance
+                | Mode::Shiver
+                | Mode::Fan
+                | Mode::Dodge
+                | Mode::Windy
+                | Mode::Impressed
         )
     }
-    /// Modes where Bugsy is in the air rather than standing on something.
+    /// Modes where Anton is in the air rather than standing on something.
     fn airborne(self) -> bool {
         matches!(self, Mode::Held | Mode::Falling | Mode::Climb)
     }
@@ -82,15 +110,15 @@ impl Mode {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SleepKind {
-    /// You were away, so Bugsy dozed off. Wakes when you come back.
+    /// You were away, so Anton dozed off. Wakes when you come back.
     Idle,
-    /// An early-bird Bugsy napping late at night. Wakes when the nap ends.
+    /// An early-bird Anton napping late at night. Wakes when the nap ends.
     Nap,
-    /// You tucked Bugsy in. Wakes only when you say so.
+    /// You tucked Anton in. Wakes only when you say so.
     TuckedIn,
 }
 
-/// What Bugsy is standing on.
+/// What Anton is standing on.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Surface {
     Taskbar,
@@ -100,12 +128,12 @@ enum Surface {
 #[derive(Clone, Copy)]
 struct ClimbPlan {
     ledge: Ledge,
-    /// True if Bugsy climbs the window's left side, false for the right.
+    /// True if Anton climbs the window's left side, false for the right.
     left_side: bool,
     going_up: bool,
 }
 
-/// What the web view needs to draw Bugsy. Sent only when something changes.
+/// What the web view needs to draw Anton. Sent only when something changes.
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct View {
     pub mode: &'static str,
@@ -121,6 +149,14 @@ pub struct View {
     /// Which side the wall is on while climbing: -1 left, 1 right, 0 none.
     pub wall: i8,
     pub avatar: String,
+    /// The focus timer, while one is running.
+    pub focus: Option<FocusView>,
+    /// The microphone is on for "Hey Anton".
+    pub listening: bool,
+    /// On battery with the battery saver on: fewer animations.
+    pub saver: bool,
+    /// A second pet to play with, by avatar id.
+    pub friend: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -212,6 +248,8 @@ pub struct Brain {
     last_hungry: Instant,
     last_ram_note: Instant,
     last_save: Instant,
+    shared: Shared,
+    x2: Extra,
 }
 
 const WALK_SPEED: f64 = 38.0; // logical px per second
@@ -226,6 +264,7 @@ impl Brain {
         sensors: Arc<Mutex<Snapshot>>,
         rx: Receiver<Event>,
         save_path: PathBuf,
+        shared: Shared,
     ) -> Self {
         let now = Instant::now();
         let long_ago = now.checked_sub(Duration::from_secs(3600)).unwrap_or(now);
@@ -293,6 +332,8 @@ impl Brain {
             last_hungry: long_ago,
             last_ram_note: long_ago,
             last_save: now,
+            shared,
+            x2: Extra::new(),
         }
     }
 
@@ -352,7 +393,7 @@ impl Brain {
         }
     }
 
-    /// Where Bugsy's body is inside the window, matching how index.html draws it.
+    /// Where Anton's body is inside the window, matching how index.html draws it.
     fn pet_rect(&self) -> (f64, f64, f64, f64) {
         let k = self.k();
         let pw = 84.0 * self.dpi * k;
@@ -398,7 +439,7 @@ impl Brain {
         self.last_area_check = Instant::now();
     }
 
-    /// True if Bugsy's feet are somewhere on the current monitor's work area.
+    /// True if Anton's feet are somewhere on the current monitor's work area.
     fn on_screen(&self) -> bool {
         let c = self.center();
         let feet = self.y + self.wh;
@@ -408,7 +449,7 @@ impl Brain {
             && feet <= self.area.y + self.area.h + 4.0
     }
 
-    /// Put Bugsy back on the main monitor's taskbar, visible and on top.
+    /// Put Anton back on the main monitor's taskbar, visible and on top.
     fn rescue(&mut self) {
         let start = self.win.primary_monitor().ok().flatten().map(|m| {
             let wa = m.work_area();
@@ -494,8 +535,11 @@ impl Brain {
         self.say_text(text);
     }
 
-    /// Speak only if Bugsy hasn't spoken for a while, so it never gets naggy.
+    /// Speak only if Anton hasn't spoken for a while, so it never gets naggy.
     fn maybe_say(&mut self, what: Say, chance: f64) {
+        if self.focus_working() {
+            return;
+        }
         if self.last_chat.elapsed().as_secs_f64() >= self.chat_gap && self.dice.chance(chance) {
             self.say(what);
         }
@@ -640,8 +684,11 @@ impl Brain {
             self.say(Say::RamFull);
             return;
         }
+        if self.extra_decide(snap) {
+            return;
+        }
 
-        // Moth to a flame: the cursor is the brightest thing around. A shy Bugsy scoots away instead.
+        // Moth to a flame: the cursor is the brightest thing around. A shy Anton scoots away instead.
         if let (Some((cx, cy)), false) = (self.cursor, on_window) {
             let dx = cx - self.center();
             let near_y = cy > self.area.y + self.area.h - 420.0 * self.dpi;
@@ -812,7 +859,7 @@ impl Brain {
 
     // ---- Movement --------------------------------------------------------------------
 
-    /// Keep up with the window Bugsy is sitting on, and fall if it goes away.
+    /// Keep up with the window Anton is sitting on, and fall if it goes away.
     fn track_perch(&mut self, dt: f64) {
         let Surface::Window(old) = self.surface else {
             return;
@@ -834,7 +881,7 @@ impl Brain {
                 let dx = new.left - old.left;
                 let dy = new.top - old.top;
                 if dx.abs() + dy.abs() > 70.0 * self.dpi {
-                    // Someone dragged the window fast. Bugsy is flung off.
+                    // Someone dragged the window fast. Anton is flung off.
                     self.fall(dx / since * 0.6, (dy / since * 0.6).min(0.0));
                     self.say(Say::Quake);
                     return;
@@ -1124,6 +1171,18 @@ impl Brain {
             }
             Event::BuildPass | Event::BuildFail => {
                 let passed = matches!(e, Event::BuildPass);
+                self.with_profile(|p| {
+                    if passed {
+                        p.today.builds_passed += 1;
+                    } else {
+                        p.today.builds_failed += 1;
+                    }
+                });
+                if passed {
+                    self.sfx("fanfare");
+                } else {
+                    self.sfx("sad");
+                }
                 let levelled = self.with_profile(|p| p.on_build(passed));
                 let (n_pass, n_fail) =
                     self.with_profile(|p| (p.habits.builds_passed, p.habits.builds_failed));
@@ -1174,6 +1233,7 @@ impl Brain {
                 self.bubble_for("I'm here! I'm here.".to_string(), "say", 4.0);
             }
             Event::Ready | Event::ProfileChanged => self.force_emit = true,
+            other => self.handle_extra(other),
         }
     }
 
@@ -1237,7 +1297,7 @@ impl Brain {
             self.ignoring_cursor = ignore;
         }
 
-        // Hover over Bugsy for a moment and it tells you how the PC is doing.
+        // Hover over Anton for a moment and it tells you how the PC is doing.
         let calm = !self.mode.airborne()
             && self.grab.is_none()
             && !matches!(self.mode, Mode::Chase | Mode::Shy);
@@ -1274,7 +1334,7 @@ impl Brain {
         self.set_mode(Mode::Idle, 2.0);
     }
 
-    /// Is a full-screen app covering the monitor Bugsy is on?
+    /// Is a full-screen app covering the monitor Anton is on?
     fn fullscreen_here(&self, snap: &Snapshot) -> bool {
         match snap.fullscreen {
             Some(r) => {
@@ -1319,6 +1379,7 @@ impl Brain {
         let now = Local::now();
         let (hour, minute) = (now.hour(), now.minute());
         self.daily_entry();
+        self.extra_minute(snap);
 
         if snap.idle_secs < 60 {
             self.streak += 1;
@@ -1342,6 +1403,7 @@ impl Brain {
         } else {
             if snap.idle_secs >= 180 && self.work_mins >= 20 {
                 // You took a break.
+                self.with_profile(|p| p.today.breaks += 1);
                 if self.reminded {
                     self.with_profile(|p| p.habits.breaks_taken += 1);
                     let n = self.with_profile(|p| p.habits.breaks_taken);
@@ -1388,7 +1450,11 @@ impl Brain {
 
     fn maybe_remind_break(&mut self) {
         let every = self.with_profile(|p| p.break_minutes);
-        if every == 0 || self.work_mins < every || self.work_mins - self.last_reminder < every {
+        if self.focus_working()
+            || every == 0
+            || self.work_mins < every
+            || self.work_mins - self.last_reminder < every
+        {
             return;
         }
         if !(self.mode.casual() || self.mode == Mode::Tired) {
@@ -1406,7 +1472,7 @@ impl Brain {
         self.last_chat = Instant::now();
     }
 
-    /// Bugsy knows your usual hours and notices when you're early or late.
+    /// Anton knows your usual hours and notices when you're early or late.
     fn greet_by_the_clock(&mut self, hour: u32, minute: u32) {
         let p = self.profile_copy();
         if !p.knows_your_hours() {
@@ -1444,6 +1510,11 @@ impl Brain {
     fn view(&self) -> View {
         let p = self.profile_copy();
         let mut accessories = p.accessories();
+        for a in self.extra_accessories() {
+            if !accessories.contains(&a) {
+                accessories.push(a);
+            }
+        }
         match self.mode {
             Mode::Supervise => accessories.push("hardhat"),
             Mode::Sign => accessories.push("sign"),
@@ -1472,6 +1543,17 @@ impl Brain {
             name: p.name.clone(),
             wall,
             avatar: p.avatar.clone(),
+            focus: self.focus_view(),
+            listening: crate::voice::listening(),
+            saver: self.x2.saver,
+            friend: p.settings.friend.then(|| {
+                if p.avatar == "bugsy" {
+                    "naruto"
+                } else {
+                    "bugsy"
+                }
+                .to_string()
+            }),
         }
     }
 
@@ -1524,13 +1606,14 @@ impl Brain {
             while let Ok(e) = self.rx.try_recv() {
                 self.handle(e);
             }
-            // If the mouse button was let go somewhere we didn't hear about, drop Bugsy.
+            // If the mouse button was let go somewhere we didn't hear about, drop Anton.
             if self.grab.is_some() && platform::left_button_down() == Some(false) {
                 self.release();
             }
 
             let snap = self.snapshot();
             self.handle_hiding(&snap);
+            self.extra_tick(&snap);
 
             if self.mode != Mode::Hidden {
                 if !self.mode.airborne() && self.last_area_check.elapsed() > Duration::from_secs(5)
@@ -1574,8 +1657,12 @@ impl Brain {
             }
 
             let busy = self.mode.moving() || self.grab.is_some();
-            let nap = if busy {
+            let nap = if busy && self.x2.saver && self.grab.is_none() {
+                33
+            } else if busy {
                 16
+            } else if self.x2.saver {
+                150
             } else if self.mode == Mode::Hidden {
                 500
             } else if self.mode == Mode::Sleep {

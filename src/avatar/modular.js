@@ -2,7 +2,7 @@
 //
 // Reads src/assets/avatar/<id>/manifest.json, builds a rig out of separate
 // images (legs, torso, arms, head, eyes, mouth, accessories) and plays the
-// mood that Bugsy's brain asks for. Moods are lists of reusable sequences,
+// mood that Anton's brain asks for. Moods are lists of reusable sequences,
 // so arms, legs and head all move on their own.
 (function () {
   "use strict";
@@ -31,7 +31,7 @@
 
   class ModularAvatar {
     /**
-     * @param host element to put the canvas in (Bugsy's #pet box)
+     * @param host element to put the canvas in (Anton's #pet box)
      * @param base folder of the avatar, ending in "/"
      * @param box size of the pet box in CSS pixels
      */
@@ -193,7 +193,17 @@
         s.angle0 = (i * Math.PI * 2) / 3;
         fx.stars.addChild(s);
       }
-      for (const c of [fx.zzz, fx.sweat, fx.stars]) {
+      // Music notes, snowflakes, raindrops and wind lines for Anton's newer moods.
+      const bits = (make, n) => {
+        const c = new PIXI.Container();
+        for (let i = 0; i < n; i++) c.addChild(make(i));
+        return c;
+      };
+      fx.notes = bits((i) => new PIXI.Text({ text: i % 2 ? "\u266B" : "\u266A", style: { ...style, fontSize: 13, fill: 0x8e6fd8 } }), 3);
+      fx.snow = bits(() => new PIXI.Text({ text: "\u2744", style: { ...style, fontSize: 9, fill: 0x9fc9ee } }), 4);
+      fx.rain = bits(() => new PIXI.Graphics().moveTo(0, 0).lineTo(-2, 7).stroke({ color: 0x5aa7e0, width: 1.4 }), 7);
+      fx.wind = bits(() => new PIXI.Graphics().moveTo(0, 0).quadraticCurveTo(10, -3, 22, 0).stroke({ color: 0xb3c1d6, width: 1.4 }), 3);
+      for (const c of [fx.zzz, fx.sweat, fx.stars, fx.notes, fx.snow, fx.rain, fx.wind]) {
         c.visible = false;
         world.addChild(c);
       }
@@ -234,6 +244,7 @@
       this.fx.zzz.visible = effects.has("zzz");
       this.fx.sweat.visible = effects.has("sweat");
       this.fx.stars.visible = effects.has("stars");
+      for (const k of ["notes", "snow", "rain", "wind"]) this.fx[k].visible = effects.has(k);
       this.show("eyes", mood.eyes);
       this.show("mouth", mood.mouth);
     }
@@ -300,11 +311,49 @@
         fx.sweat.y = 28 + f * 8;
         fx.sweat.alpha = f < 0.3 ? f / 0.3 : 1 - (f - 0.3) / 0.7;
       }
+      this.tickWeather(t);
       if (fx.stars.visible) {
         fx.stars.children.forEach((s) => {
           const a = s.angle0 + t * 5;
           s.x = 60 + Math.cos(a) * 22;
           s.y = 14 + Math.sin(a) * 6;
+        });
+      }
+    }
+
+    tickWeather(t) {
+      const fx = this.fx;
+      const fade = (f) => (f < 0.2 ? f / 0.2 : 1 - (f - 0.2) / 0.8);
+      if (fx.notes.visible) {
+        fx.notes.children.forEach((n, i) => {
+          const f = ((t * 0.8 + i / 3) % 1);
+          n.x = 30 + i * 26 + Math.sin(f * 6 + i) * 4;
+          n.y = 40 - f * 30;
+          n.alpha = fade(f);
+        });
+      }
+      if (fx.snow.visible) {
+        fx.snow.children.forEach((n, i) => {
+          const f = ((t * 0.35 + i / 4) % 1);
+          n.x = 20 + i * 24 + Math.sin(f * 8 + i) * 5;
+          n.y = -6 + f * 100;
+          n.alpha = fade(f);
+        });
+      }
+      if (fx.rain.visible) {
+        fx.rain.children.forEach((n, i) => {
+          const f = ((t * 1.6 + i / 7) % 1);
+          n.x = 10 + i * 15;
+          n.y = -10 + f * 115;
+          n.alpha = 0.8;
+        });
+      }
+      if (fx.wind.visible) {
+        fx.wind.children.forEach((n, i) => {
+          const f = ((t * 0.9 + i / 3) % 1);
+          n.x = 110 - f * 120;
+          n.y = 40 + i * 18;
+          n.alpha = fade(f) * 0.9;
         });
       }
     }

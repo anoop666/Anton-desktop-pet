@@ -1,8 +1,8 @@
-//! What Bugsy can sense about the computer. All of it is coarse: how busy the
+//! What Anton can sense about the computer. All of it is coarse: how busy the
 //! CPU, memory, disk and network are, the battery level, how long since the
 //! last keyboard or mouse input (not what it was), whether a full-screen app
 //! is showing, whether a compiler is running (process names only), and where
-//! other windows' top edges are so Bugsy can climb onto them.
+//! other windows' top edges are so Anton can climb onto them.
 
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
@@ -36,6 +36,12 @@ pub struct Snapshot {
     /// A compiler or build tool is running right now.
     #[serde(skip)]
     pub building: bool,
+    /// Something has been playing through the speakers for a few seconds.
+    pub audio_playing: bool,
+    /// Typing speed over the last minute, in words per minute.
+    pub wpm: f32,
+    /// Key presses counted so far (just a number).
+    pub keys_total: u64,
 }
 
 impl Snapshot {
@@ -93,6 +99,10 @@ pub fn start() -> Arc<Mutex<Snapshot>> {
         let mut tick: u64 = 0;
         let mut building = false;
         let mut disk = (0u64, 0u64);
+        let mut meter = crate::audio::Meter::new();
+        let mut loud_ticks = 0u32;
+        let mut key_log: std::collections::VecDeque<(std::time::Instant, u64)> =
+            std::collections::VecDeque::new();
         loop {
             sys.refresh_cpu_usage();
             sys.refresh_memory();
@@ -109,7 +119,7 @@ pub fn start() -> Arc<Mutex<Snapshot>> {
             });
             let secs = TICK.as_secs().max(1);
 
-            // Scanning processes and disks is the most expensive thing Bugsy does, so not often.
+            // Scanning processes and disks is the most expensive thing Anton does, so not often.
             if tick % 5 == 0 {
                 sys.refresh_processes_specifics(
                     ProcessesToUpdate::All,
@@ -136,6 +146,34 @@ pub fn start() -> Arc<Mutex<Snapshot>> {
                 }
             }
 
+            // Listen to the output level a few times across the tick.
+            let mut peak = 0.0f32;
+            for _ in 0..4 {
+                peak = peak.max(meter.peak());
+                thread::sleep(TICK / 4);
+            }
+            loud_ticks = if peak > 0.02 {
+                (loud_ticks + 1).min(10)
+            } else {
+                loud_ticks.saturating_sub(2)
+            };
+
+            let now_i = std::time::Instant::now();
+            let keys = crate::typing::total();
+            key_log.push_back((now_i, keys));
+            while key_log
+                .front()
+                .map_or(false, |(t, _)| now_i.duration_since(*t).as_secs() > 60)
+            {
+                key_log.pop_front();
+            }
+            let wpm = match key_log.front() {
+                Some((t, k)) if now_i.duration_since(*t).as_secs_f64() > 10.0 => {
+                    crate::typing::wpm(keys - k, now_i.duration_since(*t).as_secs_f64())
+                }
+                _ => 0.0,
+            };
+
             let snap = Snapshot {
                 cpu,
                 ram_used: sys.used_memory(),
@@ -149,18 +187,20 @@ pub fn start() -> Arc<Mutex<Snapshot>> {
                 idle_secs: platform::idle_secs(),
                 fullscreen: platform::fullscreen_app_showing(),
                 building,
+                audio_playing: loud_ticks >= 2,
+                wpm,
+                keys_total: keys,
             };
             if let Ok(mut s) = shared.lock() {
                 *s = snap;
             }
             tick += 1;
-            thread::sleep(TICK);
         }
     });
     out
 }
 
-/// A window Bugsy could climb onto. Coordinates are physical pixels.
+/// A window Anton could climb onto. Coordinates are physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ledge {
     pub id: isize,
@@ -234,7 +274,7 @@ pub mod platform {
     /// Is a game, video or presentation filling a screen?
     ///
     /// Windows' own "busy" state is not used on purpose: it is also reported
-    /// while Do not disturb or Focus is on, which hid Bugsy for good.
+    /// while Do not disturb or Focus is on, which hid Anton for good.
     pub fn fullscreen_app_showing() -> Option<[f64; 4]> {
         let mut state = 0;
         // SAFETY: we pass a valid pointer to a QUERY_USER_NOTIFICATION_STATE.
@@ -434,7 +474,7 @@ pub fn bytes(n: u64) -> String {
     }
 }
 
-/// The multi-line read-out Bugsy shows when you hover over it.
+/// The multi-line read-out Anton shows when you hover over it.
 pub fn report(s: &Snapshot) -> String {
     let gb = |b: u64| b as f64 / (1024.0 * 1024.0 * 1024.0);
     let mut lines = vec![
@@ -459,6 +499,9 @@ pub fn report(s: &Snapshot) -> String {
             "Batt  {pct}%{}",
             if charging { " charging" } else { "" }
         ));
+    }
+    if s.wpm >= 1.0 {
+        lines.push(format!("Type  {:.0} wpm", s.wpm));
     }
     let h = s.uptime_secs / 3600;
     let m = (s.uptime_secs % 3600) / 60;

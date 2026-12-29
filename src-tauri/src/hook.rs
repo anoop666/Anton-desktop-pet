@@ -1,4 +1,4 @@
-//! A tiny local-only web hook so builds can tell Bugsy how they went:
+//! A tiny local-only web hook so builds can tell Anton how they went:
 //!
 //!   curl -X POST http://127.0.0.1:47823/build/pass
 //!   curl -X POST http://127.0.0.1:47823/build/fail
@@ -15,7 +15,7 @@ pub const PORT: u16 = 47823;
 pub fn start(tx: Sender<Event>) {
     thread::spawn(move || {
         let Ok(server) = tiny_http::Server::http(("127.0.0.1", PORT)) else {
-            eprintln!("Bugsy: port {PORT} is busy, build hook is off");
+            eprintln!("Anton: port {PORT} is busy, build hook is off");
             return;
         };
         for req in server.incoming_requests() {

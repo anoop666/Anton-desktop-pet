@@ -1,0 +1,17 @@
+{
+  "mood": "dodge",
+  "eyes": "wide",
+  "mouth": "open",
+  "play": [
+    {
+      "seq": "side_hop"
+    },
+    {
+      "seq": "step",
+      "speed": 1.5
+    }
+  ],
+  "effects": [
+    "rain"
+  ]
+}

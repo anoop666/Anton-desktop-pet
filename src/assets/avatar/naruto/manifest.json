@@ -217,12 +217,192 @@
             0.5
           ],
           "z": 6
+        },
+        "beanie": {
+          "file": "accessories/beanie.png",
+          "parent": "head",
+          "at": [
+            60,
+            24
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 6
+        },
+        "partyhat": {
+          "file": "accessories/partyhat.png",
+          "parent": "head",
+          "at": [
+            60,
+            12
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 6
+        },
+        "santahat": {
+          "file": "accessories/santahat.png",
+          "parent": "head",
+          "at": [
+            62,
+            20
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 6
+        },
+        "sunglasses": {
+          "file": "accessories/sunglasses.png",
+          "parent": "head",
+          "at": [
+            62,
+            48.5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 5
+        },
+        "umbrella": {
+          "file": "accessories/umbrella.png",
+          "parent": "root",
+          "at": [
+            86,
+            26
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
+        },
+        "cup": {
+          "file": "accessories/cup.png",
+          "parent": "root",
+          "at": [
+            84,
+            78
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
+        },
+        "photo": {
+          "file": "accessories/photo.png",
+          "parent": "root",
+          "at": [
+            88,
+            66
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
+        },
+        "note": {
+          "file": "accessories/note.png",
+          "parent": "root",
+          "at": [
+            88,
+            68
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
+        },
+        "diya": {
+          "file": "accessories/diya.png",
+          "parent": "root",
+          "at": [
+            86,
+            84
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
+        },
+        "lantern": {
+          "file": "accessories/lantern.png",
+          "parent": "root",
+          "at": [
+            88,
+            74
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
+        },
+        "garland": {
+          "file": "accessories/garland.png",
+          "parent": "torso",
+          "at": [
+            60,
+            60
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 3
+        },
+        "colors": {
+          "file": "accessories/colors.png",
+          "parent": "root",
+          "at": [
+            60,
+            64
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 8
+        },
+        "timer": {
+          "file": "accessories/timer.png",
+          "parent": "root",
+          "at": [
+            32,
+            80
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "z": 7
         }
       },
       "hideWhen": {
         "hardhat": [
           "crown",
           "headlamp"
+        ],
+        "beanie": [
+          "crown",
+          "headlamp"
+        ],
+        "santahat": [
+          "crown",
+          "headlamp"
+        ],
+        "partyhat": [
+          "crown"
         ]
       }
     }
@@ -678,6 +858,174 @@
           ]
         ]
       }
+    },
+    "shake": {
+      "target": "root",
+      "period": 0.12,
+      "channels": {
+        "x": [
+          [
+            0,
+            -1.2
+          ],
+          [
+            0.5,
+            1.2
+          ],
+          [
+            1,
+            -1.2
+          ]
+        ]
+      }
+    },
+    "dance_bounce": {
+      "target": "root",
+      "period": 0.5,
+      "channels": {
+        "y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            -6
+          ],
+          [
+            0.5,
+            0
+          ],
+          [
+            0.75,
+            -6
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "rotation": [
+          [
+            0,
+            -8
+          ],
+          [
+            0.5,
+            8
+          ],
+          [
+            1,
+            -8
+          ]
+        ]
+      }
+    },
+    "fan_arm": {
+      "target": "arm_right",
+      "period": 0.25,
+      "channels": {
+        "rotation": [
+          [
+            0,
+            -60
+          ],
+          [
+            0.5,
+            -110
+          ],
+          [
+            1,
+            -60
+          ]
+        ]
+      }
+    },
+    "side_hop": {
+      "target": "root",
+      "period": 0.7,
+      "channels": {
+        "x": [
+          [
+            0,
+            -7
+          ],
+          [
+            0.5,
+            7
+          ],
+          [
+            1,
+            -7
+          ]
+        ],
+        "y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            -5
+          ],
+          [
+            0.5,
+            0
+          ],
+          [
+            0.75,
+            -5
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      }
+    },
+    "lean": {
+      "target": "root",
+      "period": 1.2,
+      "channels": {
+        "rotation": [
+          [
+            0,
+            -10
+          ],
+          [
+            0.5,
+            -16
+          ],
+          [
+            1,
+            -10
+          ]
+        ]
+      }
+    },
+    "pop": {
+      "target": "root",
+      "period": 0.6,
+      "channels": {
+        "y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.3,
+            -8
+          ],
+          [
+            0.6,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      }
     }
   },
   "moods": {
@@ -699,6 +1047,12 @@
     "wake": "animations/wake.json",
     "happy": "animations/happy.json",
     "supervise": "animations/supervise.json",
-    "hidden": "animations/hidden.json"
+    "hidden": "animations/hidden.json",
+    "dance": "animations/dance.json",
+    "shiver": "animations/shiver.json",
+    "fan": "animations/fan.json",
+    "dodge": "animations/dodge.json",
+    "windy": "animations/windy.json",
+    "impressed": "animations/impressed.json"
   }
 }
