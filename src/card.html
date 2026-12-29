@@ -18,7 +18,7 @@
   </section>
 
   <header>
-    <img class="portrait" src="bugsy-happy.svg" alt="" />
+    <div class="portrait" id="portrait"><img src="bugsy-happy.svg" alt="" id="portrait-bugsy" /></div>
     <div class="who">
       <input id="name" maxlength="24" spellcheck="false" aria-label="Pet name" />
       <div class="title"><span id="title"></span> &middot; level <span id="level"></span></div>
@@ -79,6 +79,8 @@
 
   <footer>Everything stays on this PC. <span class="pn">Bugsy</span> knows when you're active, never what you type. Drag to throw, click to pet, hover for a PC check-up, double-click for this card, right-click to tuck in.</footer>
 </main>
+<script src="vendor/pixi.min.js"></script>
+<script src="avatar/modular.js"></script>
 <script src="card.js"></script>
 </body>
 </html>

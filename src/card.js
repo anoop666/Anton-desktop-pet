@@ -12,6 +12,34 @@ const TRAITS = [
 const $ = (id) => document.getElementById(id);
 let editingName = false;
 
+// The picture at the top shows whichever avatar is chosen, drawn live.
+let portraitId = "bugsy";
+let portraitAvatar = null;
+async function showPortrait(id) {
+  if (id === portraitId) return;
+  portraitId = id;
+  if (portraitAvatar) portraitAvatar.destroy();
+  portraitAvatar = null;
+  const img = $("portrait-bugsy");
+  if (id === "bugsy" || typeof window.ModularAvatar === "undefined") {
+    img.style.display = "";
+    return;
+  }
+  try {
+    const a = await window.ModularAvatar.create($("portrait"), `assets/avatar/${id}/`, 92);
+    if (portraitId !== id) {
+      a.destroy();
+      return;
+    }
+    a.setView({ mode: "happy", facing: 1, accessories: [] });
+    portraitAvatar = a;
+    img.style.display = "none";
+  } catch (e) {
+    console.error("Couldn't draw the avatar preview", e);
+    img.style.display = "";
+  }
+}
+
 function render(card) {
   const p = card.profile;
   document.querySelectorAll(".pn").forEach((el) => (el.textContent = p.name));
@@ -86,6 +114,8 @@ function render(card) {
 
   $("quiet").checked = p.quiet;
   if (document.activeElement !== $("avatar")) $("avatar").value = p.avatar || "bugsy";
+  showPortrait(p.avatar || "bugsy");
+  if (portraitAvatar) portraitAvatar.setView({ mode: "happy", facing: 1, accessories: card.accessories || [] });
   const breaks = $("breaks");
   if (document.activeElement !== breaks) {
     const v = String(p.break_minutes);
@@ -166,7 +196,15 @@ $("fail").addEventListener("click", () => invoke("pretend_build", { passed: fals
   for (const a of await invoke("list_avatars")) sel.add(new Option(a.label, a.id));
   refresh();
 })();
-$("avatar").addEventListener("change", (e) => invoke("set_avatar", { avatar: e.target.value }));
+$("avatar").addEventListener("change", async (e) => {
+  const id = await invoke("set_avatar", { avatar: e.target.value });
+  showPortrait(id);
+  refresh();
+});
+// Switching from the tray menu updates the card right away too.
+window.__TAURI__.event.listen("view", (e) => {
+  if (e.payload && e.payload.avatar) showPortrait(e.payload.avatar);
+});
 $("breaks").addEventListener("change", (e) => invoke("set_break_minutes", { minutes: Number(e.target.value) }));
 
 refresh().then(() => {
