@@ -1,0 +1,21 @@
+{
+  "mood": "happy",
+  "eyes": "happy",
+  "mouth": "grin",
+  "play": [
+    {
+      "seq": "wag"
+    },
+    {
+      "seq": "arm_wave",
+      "target": "arm_left",
+      "speed": 2
+    },
+    {
+      "seq": "arm_wave",
+      "target": "arm_right",
+      "phase": 0.5,
+      "speed": 2
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "mood": "wake",
+  "eyes": "tired",
+  "mouth": "open",
+  "pose": {
+    "arm_left": {
+      "rotation": 160
+    },
+    "arm_right": {
+      "rotation": -160
+    }
+  },
+  "play": [
+    {
+      "seq": "stretch",
+      "once": true
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "mood": "hungry",
+  "eyes": "tired",
+  "mouth": "open",
+  "pose": {
+    "head": {
+      "rotation": 6
+    },
+    "arm_left": {
+      "rotation": -35
+    },
+    "arm_right": {
+      "rotation": 35
+    }
+  },
+  "play": [
+    {
+      "seq": "rumble"
+    }
+  ]
+}

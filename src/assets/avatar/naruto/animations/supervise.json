@@ -1,0 +1,22 @@
+{
+  "mood": "supervise",
+  "eyes": "open",
+  "mouth": "flat",
+  "blink": true,
+  "pose": {
+    "arm_left": {
+      "rotation": -40
+    },
+    "arm_right": {
+      "rotation": 40
+    }
+  },
+  "play": [
+    {
+      "seq": "head_nod"
+    },
+    {
+      "seq": "breathe"
+    }
+  ]
+}

@@ -80,6 +80,10 @@ It grows up as well. Every minute you spend working together earns XP, and Bugsy
 
 Double-click Bugsy (or left-click the tray icon) to open its card: traits, level, what it has learned about you, and **its diary**, written in Bugsy's own voice ("The human threw me across the screen. I have decided this is love.").
 
+## Avatars
+
+Bugsy the moth is the default. There's also a **modular avatar**, drawn with PixiJS from separate images for the body, arms, legs, 8 eyes, 6 mouths and 6 accessories, with all 19 moods as reusable animation sequences. Its art and configuration live in [`src/assets/avatar/naruto/`](src/assets/avatar/naruto/), and every image there is a neutral placeholder you can swap for your own. Switch with **Switch avatar** in the tray menu or the Avatar setting on the pet card.
+
 ## Tell Bugsy how your build went
 
 Bugsy listens on `127.0.0.1:47823`, which only programs on your own PC can reach. Add one of these to the end of your build command:

@@ -32,6 +32,8 @@ html = f'''<!doctype html>
   </div>
   <div id="particles"></div>
 </div>
+<script src="vendor/pixi.min.js"></script>
+<script src="avatar/modular.js"></script>
 <script src="pet.js"></script>
 </body>
 </html>

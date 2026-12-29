@@ -1,0 +1,14 @@
+{
+  "mood": "dizzy",
+  "eyes": "dizzy",
+  "mouth": "wavy",
+  "play": [
+    {
+      "seq": "sway",
+      "speed": 1.8
+    }
+  ],
+  "effects": [
+    "stars"
+  ]
+}

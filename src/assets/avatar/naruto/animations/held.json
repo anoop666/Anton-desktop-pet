@@ -1,0 +1,32 @@
+{
+  "mood": "held",
+  "eyes": "wide",
+  "mouth": "open",
+  "play": [
+    {
+      "seq": "swing_hold"
+    },
+    {
+      "seq": "kick",
+      "target": "leg_left"
+    },
+    {
+      "seq": "kick",
+      "target": "leg_right",
+      "phase": 0.5
+    },
+    {
+      "seq": "flail",
+      "target": "arm_left",
+      "speed": 0.6,
+      "scale": 0.6
+    },
+    {
+      "seq": "flail",
+      "target": "arm_right",
+      "phase": 0.5,
+      "speed": 0.6,
+      "scale": 0.6
+    }
+  ]
+}

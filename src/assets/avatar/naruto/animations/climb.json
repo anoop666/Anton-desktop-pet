@@ -1,0 +1,25 @@
+{
+  "mood": "climb",
+  "eyes": "closed",
+  "mouth": "wavy",
+  "play": [
+    {
+      "seq": "climb_reach",
+      "target": "arm_left"
+    },
+    {
+      "seq": "climb_reach",
+      "target": "arm_right",
+      "phase": 0.5
+    },
+    {
+      "seq": "kick",
+      "target": "leg_left"
+    },
+    {
+      "seq": "kick",
+      "target": "leg_right",
+      "phase": 0.5
+    }
+  ]
+}

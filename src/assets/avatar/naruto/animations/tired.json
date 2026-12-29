@@ -1,0 +1,24 @@
+{
+  "mood": "tired",
+  "eyes": "tired",
+  "mouth": "wavy",
+  "pose": {
+    "head": {
+      "rotation": 8
+    },
+    "arm_left": {
+      "rotation": 10
+    },
+    "arm_right": {
+      "rotation": -10
+    }
+  },
+  "play": [
+    {
+      "seq": "pant"
+    }
+  ],
+  "effects": [
+    "sweat"
+  ]
+}

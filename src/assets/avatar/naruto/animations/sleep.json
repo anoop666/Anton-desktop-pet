@@ -1,0 +1,25 @@
+{
+  "mood": "sleep",
+  "eyes": "closed",
+  "mouth": "flat",
+  "pose": {
+    "head": {
+      "rotation": 12
+    },
+    "arm_left": {
+      "rotation": 6
+    },
+    "arm_right": {
+      "rotation": -6
+    }
+  },
+  "play": [
+    {
+      "seq": "breathe",
+      "speed": 0.7
+    }
+  ],
+  "effects": [
+    "zzz"
+  ]
+}

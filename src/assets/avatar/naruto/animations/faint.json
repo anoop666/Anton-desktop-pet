@@ -1,0 +1,29 @@
+{
+  "mood": "faint",
+  "eyes": "x",
+  "mouth": "tongue",
+  "pose": {
+    "root": {
+      "rotation": 90,
+      "x": -28,
+      "y": -6
+    },
+    "arm_left": {
+      "rotation": -30
+    },
+    "arm_right": {
+      "rotation": 30
+    }
+  },
+  "play": [
+    {
+      "seq": "twitch",
+      "target": "leg_left"
+    },
+    {
+      "seq": "twitch",
+      "target": "leg_right",
+      "phase": 0.3
+    }
+  ]
+}

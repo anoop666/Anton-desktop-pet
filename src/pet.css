@@ -240,3 +240,6 @@ html, body {
   max-width: 240px;
 }
 #bubble.stats::first-line { font-family: "Segoe UI", system-ui, sans-serif; font-size: 12px; font-weight: 700; }
+
+/* Modular avatar canvas (PixiJS). Bigger than the pet box so spins aren't cut off. */
+.avatar-canvas { position: absolute; pointer-events: none; }

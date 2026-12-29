@@ -1,0 +1,17 @@
+{
+  "mood": "sign",
+  "eyes": "happy",
+  "mouth": "smile",
+  "pose": {
+    "arm_right": {
+      "rotation": -160
+    }
+  },
+  "play": [
+    {
+      "seq": "hop",
+      "speed": 0.5,
+      "scale": 0.5
+    }
+  ]
+}

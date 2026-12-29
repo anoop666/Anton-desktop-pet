@@ -1,0 +1,29 @@
+{
+  "mood": "walk",
+  "eyes": "open",
+  "mouth": "smile",
+  "blink": true,
+  "play": [
+    {
+      "seq": "bob"
+    },
+    {
+      "seq": "step",
+      "target": "leg_left"
+    },
+    {
+      "seq": "step",
+      "target": "leg_right",
+      "phase": 0.5
+    },
+    {
+      "seq": "arm_swing",
+      "target": "arm_left"
+    },
+    {
+      "seq": "arm_swing",
+      "target": "arm_right",
+      "phase": 0.5
+    }
+  ]
+}

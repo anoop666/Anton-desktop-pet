@@ -35,7 +35,40 @@ const CONFETTI = ["#F6C744", "#E0603F", "#6FB3E0", "#8E83A3", "#7BC47F", "#F08FA
 let seen = null;
 let bubbleText = null;
 
+// Which avatar draws the pet: "bugsy" is the built-in moth, anything else is a
+// modular avatar in src/assets/avatar/<id>/.
+let avatarId = "bugsy";
+let avatar = null;
+
+async function useAvatar(id) {
+  if (id === avatarId) return;
+  avatarId = id;
+  if (id === "bugsy" || typeof window.ModularAvatar === "undefined") {
+    if (avatar) avatar.destroy();
+    avatar = null;
+    moth.style.display = "";
+    return;
+  }
+  try {
+    const a = await window.ModularAvatar.create(pet, `assets/avatar/${id}/`, 110);
+    if (avatarId !== id) {
+      a.destroy();
+      return;
+    }
+    if (avatar) avatar.destroy();
+    avatar = a;
+    moth.style.display = "none";
+    if (seen) avatar.setView(seen);
+  } catch (e) {
+    console.error("Couldn't load the modular avatar, showing Bugsy instead", e);
+    avatarId = "bugsy";
+    moth.style.display = "";
+  }
+}
+
 function apply(v) {
+  useAvatar(v.avatar || "bugsy");
+  if (avatar) avatar.setView(v);
   if (pet.dataset.mode !== v.mode) pet.dataset.mode = v.mode;
   const [eyes, mouth] = LOOK[v.mode] || LOOK.idle;
   moth.dataset.eyes = eyes;

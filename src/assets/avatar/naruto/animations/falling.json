@@ -1,0 +1,27 @@
+{
+  "mood": "falling",
+  "eyes": "wide",
+  "mouth": "open",
+  "play": [
+    {
+      "seq": "flail",
+      "target": "arm_left"
+    },
+    {
+      "seq": "flail",
+      "target": "arm_right",
+      "phase": 0.5
+    },
+    {
+      "seq": "kick",
+      "target": "leg_left",
+      "speed": 1.5
+    },
+    {
+      "seq": "kick",
+      "target": "leg_right",
+      "phase": 0.5,
+      "speed": 1.5
+    }
+  ]
+}

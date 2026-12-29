@@ -1,0 +1,33 @@
+{
+  "mood": "shy",
+  "eyes": "closed",
+  "mouth": "wavy",
+  "pose": {
+    "head": {
+      "rotation": -10
+    },
+    "arm_left": {
+      "rotation": -140
+    },
+    "arm_right": {
+      "rotation": 140
+    }
+  },
+  "play": [
+    {
+      "seq": "bob",
+      "speed": 2
+    },
+    {
+      "seq": "step",
+      "target": "leg_left",
+      "speed": 2
+    },
+    {
+      "seq": "step",
+      "target": "leg_right",
+      "phase": 0.5,
+      "speed": 2
+    }
+  ]
+}

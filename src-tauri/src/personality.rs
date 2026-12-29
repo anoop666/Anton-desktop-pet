@@ -186,6 +186,8 @@ pub struct Profile {
     pub break_minutes: u32,
     /// False until you've picked a name (or chosen to keep the default one).
     pub named: bool,
+    /// Which avatar draws the pet: "bugsy" or a folder in src/assets/avatar/.
+    pub avatar: String,
 }
 
 impl Default for Profile {
@@ -193,6 +195,9 @@ impl Default for Profile {
         Profile::hatch()
     }
 }
+
+/// Avatars that ship with the app: (id, label).
+pub const AVATARS: [(&str, &str); 2] = [("bugsy", "Bugsy the moth"), ("naruto", "Modular avatar")];
 
 pub const DEFAULT_NAME: &str = "Bugsy";
 
@@ -234,6 +239,7 @@ impl Profile {
             days_seen: 0,
             break_minutes: 50,
             named: false,
+            avatar: "bugsy".into(),
         }
     }
 

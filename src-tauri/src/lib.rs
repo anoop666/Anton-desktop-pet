@@ -6,7 +6,7 @@ mod personality;
 mod quips;
 mod sensors;
 
-use personality::{xp_for_level, Profile};
+use personality::{xp_for_level, Profile, AVATARS};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
@@ -159,6 +159,60 @@ fn set_break_minutes(state: State<AppState>, minutes: u32) {
     state.send(Event::ProfileChanged);
 }
 
+/// Puts the right face in the tray for the chosen avatar.
+fn update_tray_icon(app: &AppHandle, avatar: &str) {
+    let Some(tray) = app.tray_by_id("bugsy") else {
+        return;
+    };
+    let icon = if avatar == "bugsy" {
+        app.default_window_icon().cloned()
+    } else {
+        app.asset_resolver()
+            .get(format!("assets/avatar/{avatar}/tray/face.png"))
+            .and_then(|a| tauri::image::Image::from_bytes(&a.bytes).ok())
+            .map(|i| i.to_owned())
+            .or_else(|| app.default_window_icon().cloned())
+    };
+    let _ = tray.set_icon(icon);
+}
+
+fn apply_avatar(app: &AppHandle, wanted: &str) -> String {
+    let state = app.state::<AppState>();
+    let id = AVATARS
+        .iter()
+        .find(|a| a.0 == wanted)
+        .map(|a| a.0)
+        .unwrap_or("bugsy")
+        .to_string();
+    {
+        let mut p = state.profile();
+        p.avatar = id.clone();
+        p.save(&state.save_path);
+    }
+    update_tray_icon(app, &id);
+    state.send(Event::ProfileChanged);
+    id
+}
+
+#[derive(Serialize)]
+struct AvatarChoice {
+    id: &'static str,
+    label: &'static str,
+}
+
+#[tauri::command]
+fn list_avatars() -> Vec<AvatarChoice> {
+    AVATARS
+        .iter()
+        .map(|(id, label)| AvatarChoice { id, label })
+        .collect()
+}
+
+#[tauri::command]
+fn set_avatar(app: AppHandle, avatar: String) -> String {
+    apply_avatar(&app, &avatar)
+}
+
 #[tauri::command]
 fn set_quiet(state: State<AppState>, quiet: bool) {
     {
@@ -200,6 +254,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let quiet = app.state::<AppState>().profile().quiet;
     let card = MenuItem::with_id(app, "card", "Open the pet card", true, None::<&str>)?;
     let rename = MenuItem::with_id(app, "rename", "Rename your moth", true, None::<&str>)?;
+    let switch = MenuItem::with_id(app, "avatar", "Switch avatar", true, None::<&str>)?;
     let stats = MenuItem::with_id(
         app,
         "stats",
@@ -226,6 +281,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &card,
             &rename,
+            &switch,
             &stats,
             &PredefinedMenuItem::separator(app)?,
             &sleep,
@@ -257,6 +313,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = app.emit_to("card", "focus-name", ());
                 }
                 "stats" => state.send(Event::ShowStats),
+                "avatar" => {
+                    let now = state.profile().avatar.clone();
+                    let i = AVATARS.iter().position(|a| a.0 == now).unwrap_or(0);
+                    let next = AVATARS[(i + 1) % AVATARS.len()].0;
+                    apply_avatar(app, next);
+                }
                 "hide" => state.send(Event::HideFor(30 * 60)),
                 "show" => state.send(Event::ShowNow),
                 "sleep" => state.send(Event::ToggleSleep),
@@ -294,6 +356,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    let avatar = app.state::<AppState>().profile().avatar.clone();
+    update_tray_icon(app, &avatar);
     Ok(())
 }
 
@@ -313,6 +377,8 @@ pub fn run() {
             get_profile,
             get_stats,
             set_break_minutes,
+            list_avatars,
+            set_avatar,
             rename,
             set_quiet,
             open_card

@@ -120,6 +120,7 @@ pub struct View {
     pub name: String,
     /// Which side the wall is on while climbing: -1 left, 1 right, 0 none.
     pub wall: i8,
+    pub avatar: String,
 }
 
 #[derive(Clone, Copy)]
@@ -1470,6 +1471,7 @@ impl Brain {
             confetti: self.confetti,
             name: p.name.clone(),
             wall,
+            avatar: p.avatar.clone(),
         }
     }
 

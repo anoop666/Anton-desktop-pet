@@ -1,0 +1,15 @@
+{
+  "mood": "groom",
+  "eyes": "closed",
+  "mouth": "smile",
+  "play": [
+    {
+      "seq": "head_tilt"
+    },
+    {
+      "seq": "arm_wave",
+      "target": "arm_right",
+      "speed": 0.7
+    }
+  ]
+}

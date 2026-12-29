@@ -1,0 +1,11 @@
+{
+  "mood": "idle",
+  "eyes": "open",
+  "mouth": "smile",
+  "blink": true,
+  "play": [
+    {
+      "seq": "breathe"
+    }
+  ]
+}

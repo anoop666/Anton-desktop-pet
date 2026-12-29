@@ -85,6 +85,7 @@ function render(card) {
   );
 
   $("quiet").checked = p.quiet;
+  if (document.activeElement !== $("avatar")) $("avatar").value = p.avatar || "bugsy";
   const breaks = $("breaks");
   if (document.activeElement !== breaks) {
     const v = String(p.break_minutes);
@@ -160,6 +161,12 @@ $("quiet").addEventListener("change", (e) => invoke("set_quiet", { quiet: e.targ
 $("pass").addEventListener("click", () => invoke("pretend_build", { passed: true }).then(() => setTimeout(refresh, 300)));
 $("fail").addEventListener("click", () => invoke("pretend_build", { passed: false }).then(() => setTimeout(refresh, 300)));
 
+(async () => {
+  const sel = $("avatar");
+  for (const a of await invoke("list_avatars")) sel.add(new Option(a.label, a.id));
+  refresh();
+})();
+$("avatar").addEventListener("change", (e) => invoke("set_avatar", { avatar: e.target.value }));
 $("breaks").addEventListener("change", (e) => invoke("set_break_minutes", { minutes: Number(e.target.value) }));
 
 refresh().then(() => {
