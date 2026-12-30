@@ -1074,8 +1074,54 @@ fn register_hotkeys(app: &AppHandle) {
     }
 }
 
+/// The app used to be called Bugsy the Moth and shares Anton's identifier, so an
+/// old copy that is still running would answer for Anton and show its old card.
+/// Anton closes any copy of that old program, installed somewhere other than
+/// Anton itself, before it starts. Returns true if one was closed.
+fn close_old_version() -> bool {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let me = std::process::id();
+    let my_exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.canonicalize().ok());
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+    );
+    let mut closed = false;
+    for (pid, p) in sys.processes() {
+        if pid.as_u32() == me {
+            continue;
+        }
+        let name = p.name().to_string_lossy().to_lowercase();
+        if name != "bugsy the moth.exe" && name != "bugsy.exe" {
+            continue;
+        }
+        let exe = p.exe().and_then(|e| e.canonicalize().ok());
+        let same_program = exe.is_some() && exe == my_exe;
+        let old_install = p
+            .exe()
+            .map(|e| {
+                e.to_string_lossy()
+                    .to_lowercase()
+                    .contains("bugsy the moth")
+            })
+            .unwrap_or(name == "bugsy the moth.exe");
+        if !same_program && old_install && p.kill() {
+            closed = true;
+        }
+    }
+    if closed {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+    }
+    closed
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let closed_old = close_old_version();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // Launching Anton again opens the den instead of hatching a second pet.
@@ -1142,7 +1188,7 @@ pub fn run() {
             take_pending_tab,
             pet_menu
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let dir = app.path().app_data_dir()?;
             let save_path = dir.join("bugsy.json");
             let profile = Arc::new(Mutex::new(Profile::load(&save_path)));
@@ -1222,8 +1268,13 @@ pub fn run() {
             std::thread::spawn(move || brain.run());
 
             // A brand-new pet asks for a name and shows the walkthrough.
+            if closed_old {
+                if let Ok(mut t) = app.state::<AppState>().pending_tab.lock() {
+                    *t = Some("home".into());
+                }
+            }
             let state = app.state::<AppState>();
-            let fresh = {
+            let fresh = closed_old || {
                 let p = state.profile();
                 !p.named || !p.welcomed
             };
