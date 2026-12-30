@@ -18,6 +18,69 @@ let status = null; // get_status
 let view = null; // the pet's latest view, for the focus timer
 let editingName = false;
 
+// ---- Theme ---------------------------------------------------------------------------
+
+const THEMES = [
+  ["lamplight", "Lamplight", "linear-gradient(135deg,#2a2540,#b9aecf 60%,#f5c451)"],
+  ["ocean", "Ocean", "linear-gradient(135deg,#0f2a3d,#9cc7e6 60%,#4fc3d9)"],
+  ["forest", "Forest", "linear-gradient(135deg,#14301f,#a9cfb2 60%,#9fd36b)"],
+  ["sakura", "Sakura", "linear-gradient(135deg,#3a1526,#f2c4d6 60%,#f49ab8)"],
+  ["ember", "Ember", "linear-gradient(135deg,#341608,#e6b9a1 60%,#ff9d5c)"],
+];
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const root = document.documentElement;
+  const theme = (S && S.theme) || "lamplight";
+  const pick = (S && S.appearance) || "auto";
+  root.dataset.theme = theme;
+  root.dataset.mode = pick === "auto" ? (darkQuery.matches ? "dark" : "light") : pick;
+  document.querySelectorAll(".theme-swatch").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.theme === theme)));
+  document.querySelectorAll("[data-mode-pick]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.modePick === pick)));
+}
+darkQuery.addEventListener("change", applyTheme);
+for (const [id, label, art] of THEMES) {
+  const b = document.createElement("button");
+  b.className = "theme-swatch";
+  b.setAttribute("role", "radio");
+  b.dataset.theme = id;
+  const i = document.createElement("i");
+  i.style.background = art;
+  b.append(i, label);
+  b.addEventListener("click", () => {
+    S.theme = id;
+    applyTheme();
+    saveSettings();
+  });
+  document.getElementById("themes").append(b);
+}
+document.querySelectorAll("[data-mode-pick]").forEach((b) =>
+  b.addEventListener("click", () => {
+    S.appearance = b.dataset.modePick;
+    applyTheme();
+    saveSettings();
+  })
+);
+
+// ---- Weather picture -------------------------------------------------------------------
+
+const ICONS = {
+  sun: '<circle class="sun" cx="24" cy="24" r="9"/><g class="sun">' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="22.6" y="5" width="2.8" height="6" rx="1.4" transform="rotate(${a} 24 24)"/>`).join("") + "</g>",
+  moon: '<path class="moon" d="M30 8a16 16 0 1 0 10 25A13 13 0 0 1 30 8Z"/>',
+  cloud: '<path class="cloud" d="M14 36h20a8 8 0 0 0 0-16 11 11 0 0 0-21 3 6.5 6.5 0 0 0 1 13Z"/>',
+};
+function skyIcon(w) {
+  const sky = w.sky;
+  const body = w.is_day ? ICONS.sun : ICONS.moon;
+  const small = (svg) => `<g transform="translate(-6 -8) scale(0.75)">${svg}</g>`;
+  if (sky === "Clear") return body;
+  if (sky === "Cloudy") return small(body) + ICONS.cloud;
+  if (sky === "Fog") return ICONS.cloud.replace('d="M14 36', 'd="M14 30') + '<path class="fog" d="M10 38h28M14 43h20"/>';
+  if (sky === "Rain") return ICONS.cloud.replace("M14 36", "M14 30").replace("a8 8 0 0 0 0-16", "a8 8 0 0 0 0-16").replace('h20a8', 'h20a8') + '<path class="drop" d="M17 36l-2 6M25 36l-2 6M33 36l-2 6"/>';
+  if (sky === "Snow") return ICONS.cloud.replace("M14 36", "M14 30") + '<circle class="flake" cx="17" cy="39" r="2.2"/><circle class="flake" cx="25" cy="42" r="2.2"/><circle class="flake" cx="33" cy="39" r="2.2"/>';
+  if (sky === "Storm") return ICONS.cloud.replace("M14 36", "M14 30") + '<path class="bolt" d="M25 31l-6 9h5l-3 7 8-10h-5l3-6Z"/>';
+  return ICONS.cloud;
+}
+
 // ---- Tabs ----------------------------------------------------------------------------
 
 function showTab(name) {
@@ -161,12 +224,22 @@ function renderProfile(c) {
 function renderStatus(st) {
   status = st;
   // Weather
+  const hasCity = !!(S && S.weather_city);
+  $("home-city-row").hidden = hasCity;
+  $("weather-link").hidden = !hasCity;
+  $("weather-ask").hidden = !st.weather;
   if (st.weather) {
-    $("weather").textContent = `${Math.round(st.weather.temp)}° and ${st.weather.words} in ${st.weather.place}`;
-    $("weather-link").textContent = "Change city";
+    const w = st.weather;
+    $("weather").textContent = `${Math.round(w.temp)}° and ${w.words} in ${w.place}${Math.abs(w.feels - w.temp) >= 3 ? `, feels like ${Math.round(w.feels)}°` : ""}.`;
+    $("sky").hidden = false;
+    $("sky-icon").innerHTML = skyIcon(w);
+    $("sky-temp").textContent = `${Math.round(w.temp)}°`;
+    $("sky-words").textContent = `${w.words[0].toUpperCase()}${w.words.slice(1)}, ${w.place.split(",")[0]}`;
   } else {
-    $("weather").textContent = st.weather_error ? "Couldn't get the weather." : S && S.weather_city ? "Checking the sky..." : "Not set up yet.";
-    $("weather-link").textContent = "Choose your city";
+    $("sky").hidden = true;
+    $("weather").textContent = st.weather_error
+      ? `Couldn't get the weather: ${st.weather_error}.`
+      : hasCity ? "Checking the sky..." : "Tell Anton your city and it dresses for the weather.";
   }
   const ws = $("weather-status");
   ws.className = `status ${st.weather_error ? "bad" : st.weather ? "good" : ""}`;
@@ -288,11 +361,13 @@ function saveSettings() {
     S = await invoke("set_settings", { settings: S });
     renderSettings();
     setTimeout(refreshStatus, 1500);
+    setTimeout(refreshStatus, 5000);
   }, 250);
 }
 
 function renderSettings() {
   if (!S) return;
+  applyTheme();
   document.querySelectorAll("[data-set]").forEach((input) => {
     if (document.activeElement === input) return;
     const v = S[input.dataset.set];
@@ -358,6 +433,14 @@ document.querySelectorAll("[data-set]").forEach((input) => {
 $("focus-minutes").addEventListener("change", (e) => { S.focus_minutes = Number(e.target.value); saveSettings(); });
 $("focus-break").addEventListener("change", (e) => { S.focus_break_minutes = Number(e.target.value); saveSettings(); });
 $("city-save").addEventListener("click", () => { S.weather_city = $("city").value.trim(); saveSettings(); });
+$("home-city-save").addEventListener("click", () => {
+  const city = $("home-city").value.trim();
+  if (!city) return $("home-city").focus();
+  S.weather_city = city;
+  $("weather").textContent = "Checking the sky...";
+  saveSettings();
+});
+$("home-city").addEventListener("keydown", (e) => e.key === "Enter" && $("home-city-save").click());
 $("city").addEventListener("keydown", (e) => e.key === "Enter" && $("city-save").click());
 $("calendar-save").addEventListener("click", () => { S.calendar = $("calendar").value.trim(); saveSettings(); });
 $("calendar-file").addEventListener("click", async () => {

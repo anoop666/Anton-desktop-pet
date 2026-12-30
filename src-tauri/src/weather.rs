@@ -102,17 +102,6 @@ impl Weather {
 }
 
 #[derive(Deserialize)]
-struct GeoResults {
-    results: Option<Vec<GeoPlace>>,
-}
-#[derive(Deserialize)]
-struct GeoPlace {
-    name: String,
-    latitude: f64,
-    longitude: f64,
-    country: Option<String>,
-}
-#[derive(Deserialize)]
 struct Forecast {
     current: Current,
 }
@@ -125,28 +114,70 @@ struct Current {
     is_day: u8,
 }
 
-fn geocode(city: &str) -> Result<(f64, f64, String), String> {
-    let r: GeoResults = ureq::get("https://geocoding-api.open-meteo.com/v1/search")
-        .query("name", city)
-        .query("count", "1")
+#[derive(Deserialize)]
+struct GeoPlaceFull {
+    name: String,
+    latitude: f64,
+    longitude: f64,
+    country: Option<String>,
+    admin1: Option<String>,
+}
+
+fn search(name: &str) -> Result<Vec<GeoPlaceFull>, String> {
+    #[derive(Deserialize)]
+    struct R {
+        results: Option<Vec<GeoPlaceFull>>,
+    }
+    let r: R = crate::net::agent()
+        .get("https://geocoding-api.open-meteo.com/v1/search")
+        .query("name", name)
+        .query("count", "10")
+        .query("language", "en")
         .call()
-        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("couldn't reach the weather service ({e})"))?
         .body_mut()
         .read_json()
-        .map_err(|e| e.to_string())?;
-    let p = r
-        .results
-        .and_then(|v| v.into_iter().next())
-        .ok_or("city not found")?;
-    let place = match p.country {
-        Some(c) if !c.is_empty() => format!("{}, {}", p.name, c),
+        .map_err(|e| format!("the weather service sent something odd ({e})"))?;
+    Ok(r.results.unwrap_or_default())
+}
+
+/// Finds a place by name. "Kochi", "Kochi, Kerala" and "Kochi, India" all work:
+/// the first part is searched for and the rest picks between places of that name.
+pub fn geocode(city: &str) -> Result<(f64, f64, String), String> {
+    let mut parts = city.split(',').map(|p| p.trim()).filter(|p| !p.is_empty());
+    let first = parts.next().ok_or("type a city name")?;
+    let hints: Vec<String> = parts.map(|p| p.to_lowercase()).collect();
+    let mut found = search(city.trim())?;
+    if found.is_empty() && city.contains(',') {
+        found = search(first)?;
+    }
+    let matches = |p: &GeoPlaceFull, h: &str| {
+        p.country
+            .as_deref()
+            .map_or(false, |c| c.to_lowercase().starts_with(h))
+            || p.admin1
+                .as_deref()
+                .map_or(false, |a| a.to_lowercase().starts_with(h))
+    };
+    let pick = found
+        .iter()
+        .position(|p| !hints.is_empty() && hints.iter().all(|h| matches(p, h)))
+        .unwrap_or(0);
+    let p = found
+        .into_iter()
+        .nth(pick)
+        .ok_or_else(|| format!("I couldn't find a place called \"{}\"", city.trim()))?;
+    let place = match (p.admin1, p.country) {
+        (_, Some(c)) if !c.is_empty() => format!("{}, {}", p.name, c),
+        (Some(a), _) if !a.is_empty() => format!("{}, {}", p.name, a),
         _ => p.name,
     };
     Ok((p.latitude, p.longitude, place))
 }
 
-fn fetch(lat: f64, lon: f64, place: &str) -> Result<Weather, String> {
-    let f: Forecast = ureq::get("https://api.open-meteo.com/v1/forecast")
+pub fn fetch(lat: f64, lon: f64, place: &str) -> Result<Weather, String> {
+    let f: Forecast = crate::net::agent()
+        .get("https://api.open-meteo.com/v1/forecast")
         .query("latitude", &format!("{lat:.4}"))
         .query("longitude", &format!("{lon:.4}"))
         .query(
@@ -154,10 +185,10 @@ fn fetch(lat: f64, lon: f64, place: &str) -> Result<Weather, String> {
             "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
         )
         .call()
-        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("couldn't reach the weather service ({e})"))?
         .body_mut()
         .read_json()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("the weather service sent something odd ({e})"))?;
     let c = f.current;
     let short = place.split(',').next().unwrap_or(place).trim().to_string();
     Ok(Weather {
@@ -194,11 +225,12 @@ pub fn start(
                     *out.lock().unwrap() = None;
                     *error.lock().unwrap() = String::new();
                 } else {
-                    let known = s.weather_lat.zip(s.weather_lon).filter(|_| {
-                        s.weather_place
-                            .to_lowercase()
-                            .starts_with(&city.to_lowercase())
-                    });
+                    // Settings clears the saved spot whenever the city changes, so a saved
+                    // spot always belongs to the city that's set now.
+                    let known = s
+                        .weather_lat
+                        .zip(s.weather_lon)
+                        .filter(|_| !s.weather_place.is_empty());
                     let place = match known {
                         Some((lat, lon)) => Ok((lat, lon, s.weather_place.clone())),
                         None => geocode(&city).inspect(|(lat, lon, place)| {

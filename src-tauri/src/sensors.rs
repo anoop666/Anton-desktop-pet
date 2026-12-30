@@ -232,6 +232,44 @@ pub fn covered(windows: &[Ledge], target: isize, x: f64, y: f64) -> bool {
 
 #[cfg(windows)]
 pub mod platform {
+    /// Makes the window see-through again. Windows can drop the see-through
+    /// effect when a window's style changes (Anton switches click-through on
+    /// and off all the time), after the display or graphics driver resets, or
+    /// when a menu pops up, and then the whole window shows black. This puts it
+    /// back. It's cheap, so Anton calls it often.
+    pub fn keep_transparent(hwnd: isize) {
+        use windows_sys::Win32::Graphics::Dwm::{
+            DwmEnableBlurBehindWindow, DwmExtendFrameIntoClientArea, DWM_BB_BLURREGION,
+            DWM_BB_ENABLE, DWM_BLURBEHIND,
+        };
+        use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject};
+        use windows_sys::Win32::UI::Controls::MARGINS;
+        if hwnd == 0 {
+            return;
+        }
+        // SAFETY: plain Win32 calls on our own window handle with a region we free.
+        unsafe {
+            let region = CreateRectRgn(0, 0, -1, -1);
+            let bb = DWM_BLURBEHIND {
+                dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+                fEnable: 1,
+                hRgnBlur: region,
+                fTransitionOnMaximized: 0,
+            };
+            DwmEnableBlurBehindWindow(hwnd as _, &bb);
+            DeleteObject(region as _);
+            // A "sheet of glass" over the whole window: a second way of saying the
+            // same thing, which also holds when Windows' transparency effects are off.
+            let glass = MARGINS {
+                cxLeftWidth: -1,
+                cxRightWidth: -1,
+                cyTopHeight: -1,
+                cyBottomHeight: -1,
+            };
+            DwmExtendFrameIntoClientArea(hwnd as _, &glass);
+        }
+    }
+
     use super::Ledge;
     use windows_sys::core::BOOL;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
@@ -435,6 +473,8 @@ pub mod platform {
 
 #[cfg(not(windows))]
 pub mod platform {
+    pub fn keep_transparent(_hwnd: isize) {}
+
     use super::Ledge;
     pub fn idle_secs() -> u64 {
         0

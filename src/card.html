@@ -37,6 +37,10 @@
     <!-- Home -->
     <section class="panel" id="tab-home" aria-labelledby="name">
       <div class="hero">
+        <button class="sky" id="sky" data-goto="settings:weather" title="Weather settings" hidden>
+          <svg viewBox="0 0 48 48" id="sky-icon" aria-hidden="true"></svg>
+          <span><b id="sky-temp"></b><span id="sky-words"></span></span>
+        </button>
         <div class="halo" id="halo">
           <svg class="xp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle class="fill" id="xpring" cx="60" cy="60" r="54"/></svg>
           <div class="portrait" id="portrait"><img src="bugsy-happy.svg" alt="" id="portrait-bugsy" /></div>
@@ -62,7 +66,12 @@
         <div class="block">
           <h2>Weather</h2>
           <p class="big-line" id="weather">Not set up yet.</p>
-          <button class="link" data-goto="settings:weather" id="weather-link">Choose your city</button>
+          <div class="city-row" id="home-city-row" hidden>
+            <input id="home-city" placeholder="Your city, for example Kochi" aria-label="City" />
+            <button class="primary" id="home-city-save">Show weather</button>
+          </div>
+          <button class="link" data-goto="settings:weather" id="weather-link">Change city</button>
+          <button class="link" data-act="weather" id="weather-ask">Ask <span class="pn">Anton</span></button>
         </div>
         <div class="block">
           <h2>Coming up</h2>
@@ -184,6 +193,17 @@
     <!-- Settings -->
     <section class="panel" id="tab-settings" hidden>
       <h1 class="display">Settings</h1>
+
+      <div class="group" id="set-look">
+        <h2>Look and feel</h2>
+        <div class="themes" id="themes" role="radiogroup" aria-label="Colour theme"></div>
+        <div class="seg mode-seg" role="radiogroup" aria-label="Light or dark" id="modes">
+          <button role="radio" data-mode-pick="auto">Match Windows</button>
+          <button role="radio" data-mode-pick="light">Light</button>
+          <button role="radio" data-mode-pick="dark">Dark</button>
+        </div>
+        <p class="hint">Speech bubbles on your desktop use the same colours.</p>
+      </div>
 
       <div class="group" id="set-general">
         <h2>Your pet</h2>

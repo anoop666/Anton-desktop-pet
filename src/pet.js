@@ -143,6 +143,7 @@ function apply(v) {
   for (const c of [...moth.classList]) if (c.startsWith("has-") && !wanted.has(c)) moth.classList.remove(c);
   for (const c of wanted) moth.classList.add(c);
   document.body.classList.toggle("saver", !!v.saver);
+  if (v.theme && document.body.dataset.theme !== v.theme) document.body.dataset.theme = v.theme;
 
   focus = v.focus || null;
   timerBadge.classList.toggle("on", !!focus);

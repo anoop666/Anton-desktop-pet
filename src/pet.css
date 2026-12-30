@@ -8,6 +8,13 @@ html, body {
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 #stage { position: fixed; inset: 0; }
+html { color-scheme: normal; }
+/* Speech bubbles take the den's colour theme. */
+body { --b-bg: #fffdf8; --b-ink: #2b2540; --b-edge: #2b2540; --b-shadow: rgba(245, 196, 81, 0.55); }
+body[data-theme="ocean"] { --b-bg: #f4fbfe; --b-ink: #0d2c38; --b-edge: #106a7c; --b-shadow: rgba(79, 195, 217, 0.5); }
+body[data-theme="forest"] { --b-bg: #f7fcf2; --b-ink: #182c10; --b-edge: #3b6e1f; --b-shadow: rgba(159, 211, 107, 0.55); }
+body[data-theme="sakura"] { --b-bg: #fff6f9; --b-ink: #3a1224; --b-edge: #a23d63; --b-shadow: rgba(244, 154, 184, 0.55); }
+body[data-theme="ember"] { --b-bg: #fffaf4; --b-ink: #3a1806; --b-edge: #a64712; --b-shadow: rgba(255, 157, 92, 0.5); }
 
 #pet {
   position: absolute;
@@ -165,9 +172,9 @@ html, body {
   width: max-content;
   padding: 7px 11px;
   border-radius: 14px;
-  background: #fffdf8;
-  color: #2b2540;
-  border: 2px solid #2b2540;
+  background: var(--b-bg);
+  color: var(--b-ink);
+  border: 2px solid var(--b-edge);
   font-size: 12.5px;
   line-height: 1.3;
   font-weight: 600;
@@ -175,7 +182,7 @@ html, body {
   opacity: 0;
   transition: opacity 0.25s, transform 0.25s;
   pointer-events: none;
-  box-shadow: 2px 3px 0 rgba(43, 37, 64, 0.25);
+  box-shadow: 2px 3px 0 var(--b-shadow);
 }
 #bubble::after {
   content: "";
@@ -185,9 +192,9 @@ html, body {
   width: 12px;
   height: 12px;
   margin-left: -6px;
-  background: #fffdf8;
-  border-right: 2px solid #2b2540;
-  border-bottom: 2px solid #2b2540;
+  background: var(--b-bg);
+  border-right: 2px solid var(--b-edge);
+  border-bottom: 2px solid var(--b-edge);
   transform: rotate(45deg);
 }
 #bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }

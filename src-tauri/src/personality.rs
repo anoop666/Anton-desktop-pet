@@ -230,6 +230,10 @@ pub struct Settings {
     pub seasonal: bool,
     /// Hour of the day for the daily summary. None means "when you usually finish".
     pub summary_hour: Option<u32>,
+    /// Colour theme for the den and speech bubbles: lamplight, ocean, forest, sakura or ember.
+    pub theme: String,
+    /// "auto" follows Windows, or "light" or "dark".
+    pub appearance: String,
 }
 
 impl Default for Settings {
@@ -259,6 +263,8 @@ impl Default for Settings {
             battery_saver: true,
             seasonal: true,
             summary_hour: None,
+            theme: "lamplight".into(),
+            appearance: "auto".into(),
         }
     }
 }

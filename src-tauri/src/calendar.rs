@@ -194,7 +194,8 @@ fn load(source: &str) -> Result<String, String> {
     let s = source.trim();
     if s.starts_with("http://") || s.starts_with("https://") || s.starts_with("webcal://") {
         let url = s.replacen("webcal://", "https://", 1);
-        ureq::get(&url)
+        crate::net::agent()
+            .get(&url)
             .call()
             .map_err(|e| e.to_string())?
             .body_mut()

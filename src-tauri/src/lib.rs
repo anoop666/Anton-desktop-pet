@@ -7,6 +7,7 @@ mod clip;
 mod gitwatch;
 mod hook;
 mod keeper;
+mod net;
 mod personality;
 mod quips;
 mod seasons;
@@ -300,6 +301,12 @@ fn set_settings(state: State<AppState>, mut settings: Settings) -> Settings {
     settings.summary_hour = settings.summary_hour.map(|h| h.min(23));
     settings.weather_city = settings.weather_city.trim().chars().take(80).collect();
     settings.calendar = settings.calendar.trim().to_string();
+    if !["lamplight", "ocean", "forest", "sakura", "ember"].contains(&settings.theme.as_str()) {
+        settings.theme = "lamplight".into();
+    }
+    if !["auto", "light", "dark"].contains(&settings.appearance.as_str()) {
+        settings.appearance = "auto".into();
+    }
     let saved = {
         let mut p = state.profile();
         let old = p.settings.clone();

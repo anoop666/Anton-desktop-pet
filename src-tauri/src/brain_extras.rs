@@ -70,6 +70,7 @@ pub struct Extra {
     season: Option<(NaiveDate, Option<(&'static str, String, String)>)>,
     pub saver: bool,
     dance_until: Option<Instant>,
+    last_glass: Instant,
 }
 
 impl Extra {
@@ -94,6 +95,7 @@ impl Extra {
             season: None,
             saver: false,
             dance_until: None,
+            last_glass: long_ago,
         }
     }
 }
@@ -527,6 +529,10 @@ impl Brain {
                 self.mode_until = Instant::now();
             }
         }
+        if self.x2.last_glass.elapsed() > Duration::from_secs(3) {
+            self.x2.last_glass = Instant::now();
+            self.keep_transparent();
+        }
         if self.x2.prop.map_or(false, |(_, t)| Instant::now() >= t) {
             self.x2.prop = None;
         }
@@ -631,15 +637,22 @@ impl Brain {
         }
         let first = self.x2.weather_key.is_empty();
         let changed = self.x2.weather_sky != Some(w.sky);
+        let long_enough = self.x2.last_weather_talk.elapsed() > Duration::from_secs(3 * 3600);
+        if first || changed || long_enough {
+            // Wait for a calm moment rather than skipping the news.
+            if !self.free() || self.focus_working() || self.with_profile(|p| p.quiet) {
+                if !self.with_profile(|p| p.quiet) {
+                    return;
+                }
+            } else {
+                self.x2.last_weather_talk = Instant::now();
+                let text = format!("{}. {}", w.sentence(), weather_quip(&w, &mut self.dice));
+                self.say_text(text);
+                self.weather_gesture(&w);
+            }
+        }
         self.x2.weather_key = key;
         self.x2.weather_sky = Some(w.sky);
-        let long_enough = self.x2.last_weather_talk.elapsed() > Duration::from_secs(3 * 3600);
-        if (first || changed || long_enough) && self.free() && !self.focus_working() {
-            self.x2.last_weather_talk = Instant::now();
-            let text = format!("{}. {}", w.sentence(), weather_quip(&w, &mut self.dice));
-            self.say_text(text);
-            self.weather_gesture(&w);
-        }
     }
 
     fn weather_gesture(&mut self, w: &Weather) {

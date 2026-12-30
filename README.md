@@ -79,7 +79,7 @@ Everything is free: no accounts, no subscriptions, no paid services.
 - "What notifications do I have?" answers with Anton's own reminders and meetings. Windows only lets apps from the Microsoft Store read your notifications, so Anton can't see them.
 
 **Anton's den**
-- One window for everything, in light or dark to match Windows: a home page with today's numbers, the weather, your next meetings and a PC check-up; the focus timer; the Keeper; Anton's personality and diary; and all the settings. A short walkthrough shows the basics the first time.
+- One window for everything, in five colour themes (Lamplight, Ocean, Forest, Sakura and Ember), light or dark or matching Windows: a home page with today's numbers, the weather, your next meetings and a PC check-up; the focus timer; the Keeper; Anton's personality and diary; and all the settings. A short walkthrough shows the basics the first time.
 
 **Avatars**
 - Anton the moth is the default. Prefer a ninja? Switch to the **modular avatar** with **Switch avatar** in the tray menu or the Avatar setting in Settings.

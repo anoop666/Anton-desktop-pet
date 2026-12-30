@@ -157,6 +157,8 @@ pub struct View {
     pub saver: bool,
     /// A second pet to play with, by avatar id.
     pub friend: Option<String>,
+    /// The colour theme, so speech bubbles match the den.
+    pub theme: String,
 }
 
 #[derive(Clone, Copy)]
@@ -466,6 +468,7 @@ impl Brain {
         self.placed = (i32::MIN, i32::MIN);
         self.place_window();
         let _ = self.win.show();
+        self.keep_transparent();
         let _ = self.win.set_always_on_top(true);
         self.log(&format!(
             "rescued to x={:.0} y={:.0} area=({:.0},{:.0} {:.0}x{:.0}) window={:.0}x{:.0} dpi={:.2}",
@@ -489,6 +492,13 @@ impl Brain {
             .open(&path)
         {
             let _ = writeln!(f, "{} {msg}", Local::now().format("%Y-%m-%d %H:%M:%S"));
+        }
+    }
+
+    fn keep_transparent(&self) {
+        #[cfg(windows)]
+        if let Ok(h) = self.win.hwnd() {
+            platform::keep_transparent(h.0 as isize);
         }
     }
 
@@ -1294,6 +1304,7 @@ impl Brain {
         let ignore = !(over || self.grab.is_some());
         if ignore != self.ignoring_cursor {
             let _ = self.win.set_ignore_cursor_events(ignore);
+            self.keep_transparent();
             self.ignoring_cursor = ignore;
         }
 
@@ -1330,6 +1341,7 @@ impl Brain {
         } else {
             self.place_window();
             let _ = self.win.show();
+            self.keep_transparent();
         }
         self.set_mode(Mode::Idle, 2.0);
     }
@@ -1546,6 +1558,7 @@ impl Brain {
             focus: self.focus_view(),
             listening: crate::voice::listening(),
             saver: self.x2.saver,
+            theme: p.settings.theme.clone(),
             friend: p.settings.friend.then(|| {
                 if p.avatar == "bugsy" {
                     "naruto"
@@ -1589,6 +1602,7 @@ impl Brain {
         let _ = self.win.set_ignore_cursor_events(true);
         self.ignoring_cursor = true;
         let _ = self.win.show();
+        self.keep_transparent();
         self.log(&format!(
             "started at x={:.0} y={:.0} area=({:.0},{:.0} {:.0}x{:.0}) window={:.0}x{:.0} dpi={:.2}",
             self.x, self.y, self.area.x, self.area.y, self.area.w, self.area.h, self.ww, self.wh, self.dpi
