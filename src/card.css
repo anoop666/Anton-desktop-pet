@@ -8,6 +8,7 @@
   --lamp-deep: #b8891e;
   --lamp-text: #8a6412; /* accent text on a light background */
   --accent-ink: #2a2110;
+  --accent-bg: var(--lamp);
   --second: #b9aecf;
   --rose: #e8a0b4;
   --mint: #8fd3a8;
