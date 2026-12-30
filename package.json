@@ -1,7 +1,7 @@
 {
   "name": "bugsy",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A small, overdramatic desktop pet for developers, built with Tauri and Rust.",
   "scripts": {
     "tauri": "tauri",

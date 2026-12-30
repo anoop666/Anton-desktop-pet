@@ -742,3 +742,8 @@ listen("settings-changed", async () => {
 setInterval(refresh, 5000);
 setInterval(refreshStatus, 10000);
 setInterval(refreshStats, 2000);
+
+// No browser menu (Back, Refresh, Print) in the den. Text boxes keep theirs for copy and paste.
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest("input, textarea")) e.preventDefault();
+});
