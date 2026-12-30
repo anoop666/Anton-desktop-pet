@@ -53,23 +53,37 @@ jobs:
             $bmp.Save("shots/$name.png")
             $g.Dispose(); $bmp.Dispose()
           }
-          foreach ($avatar in @("naruto", "bugsy")) {
-            foreach ($glass in @("on", "off")) {
-              Set-Content (Join-Path $data "bugsy.json") "{`"name`":`"Anton`",`"named`":true,`"welcomed`":true,`"avatar`":`"$avatar`",`"settings`":{`"autostart_initialised`":true}}"
-              $env:ANTON_GLASS = $glass
-              $p = Start-Process $exe.FullName -PassThru
-              Start-Sleep 14
-              Shot "$avatar-glass-$glass-1"
-              # Move the mouse onto the pet and away again, which switches click-through.
-              $b = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-              [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ([int]($b.Width * 0.75)), ($b.Bottom - 40)
-              Start-Sleep 3
-              [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point 100, 100
-              Start-Sleep 6
-              Shot "$avatar-glass-$glass-2"
-              Stop-Process -Id $p.Id -Force
-              Start-Sleep 2
-            }
+          $personalize = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item -Force $personalize -ErrorAction SilentlyContinue | Out-Null
+          # Each case: name, Windows transparency effects on (1) or off (0), extra WebView2 switches.
+          $cases = @(
+            @("fx-on", 1, ""),
+            @("fx-off", 0, ""),
+            @("fx-off-nogpu", 0, "--disable-gpu"),
+            @("energy-saver", 1, "")
+          )
+          foreach ($c in $cases) {
+            Set-ItemProperty $personalize EnableTransparency $c[1] -Type DWord
+            # Tell open windows the setting changed, as the Settings app does.
+            $sig = '[DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
+            $t = Add-Type -MemberDefinition $sig -Name W -Namespace U -PassThru -ErrorAction SilentlyContinue
+            $r = [UIntPtr]::Zero
+            [U.W]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, "ImmersiveColorSet", 2, 3000, [ref]$r) | Out-Null
+            if ($c[0] -eq "energy-saver") { powercfg /setdcvalueindex SCHEME_CURRENT SUB_ENERGYSAVER ESBATTTHRESHOLD 100; powercfg /setacvalueindex SCHEME_CURRENT SUB_ENERGYSAVER ESBATTTHRESHOLD 100; powercfg /setactive SCHEME_CURRENT }
+            Start-Sleep 3
+            Set-Content (Join-Path $data "bugsy.json") "{`"name`":`"Anton`",`"named`":true,`"welcomed`":true,`"avatar`":`"naruto`",`"settings`":{`"autostart_initialised`":true}}"
+            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $c[2]
+            $p = Start-Process $exe.FullName -PassThru
+            Start-Sleep 14
+            Shot "$($c[0])-1"
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+            [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ([int]($b.Width * 0.75)), ($b.Bottom - 40)
+            Start-Sleep 3
+            [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point 100, 100
+            Start-Sleep 6
+            Shot "$($c[0])-2"
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep 2
           }
           Copy-Item (Join-Path $data "bugsy-log.txt") shots -ErrorAction SilentlyContinue
 
