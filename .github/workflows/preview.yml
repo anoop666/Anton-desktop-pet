@@ -8,6 +8,9 @@ on:
   push:
     branches: ["preview/**"]
 
+permissions:
+  contents: write
+
 jobs:
   screenshots:
     runs-on: windows-latest
@@ -69,6 +72,22 @@ jobs:
             }
           }
           Copy-Item (Join-Path $data "bugsy-log.txt") shots -ErrorAction SilentlyContinue
+
+      - name: Keep the screenshots on a branch of their own
+        if: always()
+        shell: pwsh
+        run: |
+          $branch = "shots/" + "${{ github.ref_name }}".Replace("/", "-")
+          Copy-Item -Recurse shots $env:RUNNER_TEMP/shots
+          git config user.name "Anoop s nair"
+          git config user.email "47858623+anoop666@users.noreply.github.com"
+          git checkout --orphan $branch
+          git rm -rf --cached . | Out-Null
+          Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
+          Copy-Item $env:RUNNER_TEMP/shots/* .
+          git add -A
+          git commit -m "Preview screenshots"
+          git push -f origin "HEAD:refs/heads/$branch"
 
       - uses: actions/upload-artifact@v4
         if: always()
