@@ -82,7 +82,10 @@ Everything is free: no accounts, no subscriptions, no paid services.
 - One window for everything, in light or dark to match Windows: a home page with today's numbers, the weather, your next meetings and a PC check-up; the focus timer; the Keeper; Anton's personality and diary; and all the settings. A short walkthrough shows the basics the first time.
 
 **Avatars**
-- Anton the moth is the default. There's also a **modular avatar** drawn with PixiJS from separate images: body, arms, legs, eyes, mouths and accessories, with every mood built from reusable animation sequences. Its art and settings are in [`src/assets/avatar/naruto/`](src/assets/avatar/naruto/). Switch with **Switch avatar** in the tray menu or the Avatar setting in Settings.
+- Anton the moth is the default. Prefer a ninja? Switch to the **modular avatar** with **Switch avatar** in the tray menu or the Avatar setting in Settings.
+- The modular avatar is drawn with PixiJS from separate images: body, arms, legs, eyes, mouths and accessories, with every mood built from reusable animation sequences. Its art and settings are in [`src/assets/avatar/naruto/`](src/assets/avatar/naruto/), with a guide to swapping in your own.
+
+<p align="center"><img src="docs/modular-avatar.png" width="150" alt="The modular avatar: a pixel-art ninja with spiky yellow hair, a headband and an orange and black jacket"></p>
 
 ## A personality that grows with you
 
