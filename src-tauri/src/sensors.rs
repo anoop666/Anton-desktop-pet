@@ -239,12 +239,10 @@ pub mod platform {
     /// back. It's cheap, so Anton calls it often.
     pub fn keep_transparent(hwnd: isize) {
         use windows_sys::Win32::Graphics::Dwm::{
-            DwmEnableBlurBehindWindow, DwmExtendFrameIntoClientArea, DWM_BB_BLURREGION,
-            DWM_BB_ENABLE, DWM_BLURBEHIND,
+            DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND,
         };
         use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject};
-        use windows_sys::Win32::UI::Controls::MARGINS;
-        if hwnd == 0 {
+        if hwnd == 0 || std::env::var("ANTON_GLASS").map_or(false, |v| v == "off") {
             return;
         }
         // SAFETY: plain Win32 calls on our own window handle with a region we free.
@@ -258,15 +256,6 @@ pub mod platform {
             };
             DwmEnableBlurBehindWindow(hwnd as _, &bb);
             DeleteObject(region as _);
-            // A "sheet of glass" over the whole window: a second way of saying the
-            // same thing, which also holds when Windows' transparency effects are off.
-            let glass = MARGINS {
-                cxLeftWidth: -1,
-                cxRightWidth: -1,
-                cyTopHeight: -1,
-                cyBottomHeight: -1,
-            };
-            DwmExtendFrameIntoClientArea(hwnd as _, &glass);
         }
     }
 
