@@ -1,0 +1,3 @@
+2026-12-30 14:57:24 started at x=643 y=460 area=(0,0 1024x720) window=250x260 dpi=1.00
+2026-12-30 14:57:31 hidden from the tray menu
+2026-12-30 14:57:35 rescued to x=643 y=460 area=(0,0 1024x720) window=250x260 dpi=1.00
